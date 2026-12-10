@@ -514,3 +514,30 @@ button,
 select {
   touch-action: manipulation;
 }
+
+#content.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(9em, 23%) minmax(0, 1fr);
+  gap: 1vw;
+  align-items: start;
+}
+.settings-layout .tabs {
+  flex-direction: column;
+  padding-top: 0.55em;
+}
+.settings-layout .tabs button {
+  min-height: 2.9em;
+  text-align: left;
+}
+.choices {
+  display: flex;
+  gap: 0.5em;
+  text-align: right;
+}
+.choices button {
+  min-height: 2.3em;
+}
+.choices .selected {
+  background: #66192b;
+  border-color: #ee3654;
+}

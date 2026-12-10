@@ -10,6 +10,7 @@ import java.time.*;
 import org.json.*;
 
 public class DriveService extends Service implements LocationListener {
+  static final int OIL_ALERT_ID = 12;
   static Location fix;
   static int satellites;
   private Location anchor;
@@ -119,7 +120,9 @@ public class DriveService extends Service implements LocationListener {
       if (level <= oil.getInt("alerted") || !nm.areNotificationsEnabled()) return;
       String msg =
           level == 2 ? "Troca de óleo vencida" : "Faltam " + Math.round(left) + " km para a troca";
-      nm.notify(12, notice(c, "oil", "Troca de óleo", msg, NotificationManager.IMPORTANCE_DEFAULT));
+      nm.notify(
+          OIL_ALERT_ID,
+          notice(c, "oil", "Troca de óleo", msg, NotificationManager.IMPORTANCE_DEFAULT));
       garage
           .getWritableDatabase()
           .execSQL("UPDATE oil SET alerted=? WHERE id=?", new Object[] {level, oil.getLong("id")});

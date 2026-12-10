@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
     active = true;
     stopService(new Intent(this, MapOverlay.class));
     startTracking();
+    DriveService.checkOil(this);
     handler.removeCallbacks(tick);
     handler.post(tick);
     if (autoNav) {
@@ -137,6 +138,7 @@ public class MainActivity extends Activity {
   public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
     super.onRequestPermissionsResult(request, permissions, results);
     if (active) startTracking();
+    DriveService.checkOil(this);
     sendState();
   }
 
@@ -299,6 +301,7 @@ public class MainActivity extends Activity {
                   j.getDouble("next"),
                   j.getDouble("warn"),
                   j.getBoolean("newChange"));
+          getSystemService(NotificationManager.class).cancel(DriveService.OIL_ALERT_ID);
           DriveService.checkOil(this);
           toast("Manutenção salva");
           web.evaluateJavascript("openPage('dash')", null);

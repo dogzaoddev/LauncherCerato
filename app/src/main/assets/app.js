@@ -117,7 +117,13 @@ function update(s) {
     "range",
     s.temp == null
       ? "Aguardando clima"
-      : "Máx " + s.high + "° · Mín " + s.low + "°",
+      : s.weatherTime && Date.now() - s.weatherTime > 3600000
+        ? "Última leitura · " +
+          new Date(s.weatherTime).toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : "Máx " + s.high + "° · Mín " + s.low + "°",
   );
   set("navLabel", (s.maps ? "Maps" : "Waze") + " de fundo");
   if (page === "weather") renderWeather();
@@ -168,6 +174,7 @@ const headings = {
 function openPage(p) {
   if (p !== "dash" && !headings[p]) return;
   page = p;
+  $("content").classList.toggle("settings-layout", p === "settings");
   $("dash").hidden = p !== "dash";
   $("detail").hidden = p === "dash";
   $("heading").textContent = headings[p] || "";
@@ -354,7 +361,8 @@ function renderWeather() {
 }
 function renderSettings() {
   $("content").replaceChildren();
-  const tabs = el("div", null, "tabs");
+  const tabs = el("nav", null, "tabs");
+  tabs.setAttribute("aria-label", "Seções das configurações");
   for (const name of ["Inicialização", "Navegação", "Música", "Veículo"]) {
     const b = button(name, () => {
       tab = name;
@@ -366,11 +374,17 @@ function renderSettings() {
   $("content").append(tabs);
   const box = surface();
   function choice(label, key, options) {
-    const s = el("select");
-    options.forEach((opt, i) => s.append(new Option(opt, String(i))));
-    s.value = state[key] ? "1" : "0";
-    s.onchange = () => pref(key, s.value === "1");
-    row(box, label, s);
+    const group = el("div", null, "choices");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", label);
+    options.forEach((option, index) => {
+      const chosen = Boolean(state[key]) === Boolean(index);
+      const control = button(option, () => pref(key, Boolean(index)));
+      control.classList.toggle("selected", chosen);
+      control.setAttribute("aria-pressed", String(chosen));
+      group.append(control);
+    });
+    row(box, label, group);
   }
   function permission(label, key, flag) {
     row(
@@ -384,7 +398,7 @@ function renderSettings() {
   if (tab === "Inicialização") {
     choice("Ao abrir o launcher", "autoNav", [
       "Dashboard",
-      "Navegador com cartões",
+      state.maps ? "Maps com cartões" : "Waze com cartões",
     ]);
     row(
       box,
