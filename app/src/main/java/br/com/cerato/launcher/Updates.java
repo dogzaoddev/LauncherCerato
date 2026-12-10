@@ -17,9 +17,8 @@ import org.json.*;
 
 final class Updates {
   private static final String REPOSITORY = "dogzaoddev/LauncherCerato";
-  private static final String LATEST =
-      "https://api.github.com/repos/" + REPOSITORY + "/releases/latest";
-  private static final String ASSET = "LauncherCerato-";
+  private static final String DOWNLOADS =
+      "https://raw.githubusercontent.com/" + REPOSITORY + "/updates/";
   private static final long MAX_APK = 64L * 1024 * 1024;
   private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
   private final MainActivity activity;
@@ -67,7 +66,7 @@ final class Updates {
   }
 
   private static Release latest(long installed) throws IOException, JSONException {
-    HttpURLConnection connection = connect(new URL(LATEST));
+    HttpURLConnection connection = connect(new URL(DOWNLOADS + "latest.json"));
     try {
       if (connection.getResponseCode() == 404) return null;
       ByteArrayOutputStream data = new ByteArrayOutputStream();
@@ -75,21 +74,14 @@ final class Updates {
         copy(stream, data, 1024 * 1024);
       }
       JSONObject json = new JSONObject(data.toString(StandardCharsets.UTF_8.name()));
-      JSONArray assets = json.getJSONArray("assets");
-      for (int i = 0; i < assets.length(); i++) {
-        JSONObject asset = assets.getJSONObject(i);
-        String name = asset.getString("name");
-        if (!name.matches("LauncherCerato-[1-9][0-9]{0,8}\\.apk")) continue;
-        long code = Long.parseLong(name.substring(ASSET.length(), name.length() - 4));
-        if (code <= installed) continue;
-        String url = asset.getString("browser_download_url");
-        if (!url.startsWith("https://github.com/" + REPOSITORY + "/releases/download/")
-            || !url.endsWith("/" + name)) continue;
-        long size = asset.getLong("size");
-        if (size <= 0 || size > MAX_APK) continue;
-        return new Release(json.getString("tag_name"), code, new URL(url), size);
-      }
-      return null;
+      long code = json.getLong("versionCode");
+      if (code <= installed || code > Integer.MAX_VALUE) return null;
+      long size = json.getLong("size");
+      if (size <= 0 || size > MAX_APK) throw new IOException("Tamanho");
+      String version = json.getString("versionName");
+      if (!version.matches("[0-9]+[.][0-9]+[.][0-9]+")) throw new IOException("Versão");
+      URL apk = new URL(DOWNLOADS + "LauncherCerato-" + code + ".apk");
+      return new Release(version, code, apk, size);
     } finally {
       connection.disconnect();
     }
@@ -203,7 +195,7 @@ final class Updates {
     for (int redirects = 0; redirects < 6; redirects++) {
       String host = url.getHost();
       if (!"https".equals(url.getProtocol())
-          || !(host.equals("api.github.com")
+          || !(host.equals("raw.githubusercontent.com")
               || host.equals("github.com")
               || host.equals("release-assets.githubusercontent.com")
               || host.equals("objects.githubusercontent.com"))) throw new IOException("Origem");
@@ -212,6 +204,7 @@ final class Updates {
       connection.setConnectTimeout(12000);
       connection.setReadTimeout(20000);
       connection.setRequestProperty("User-Agent", "LauncherCerato");
+      connection.setUseCaches(false);
       int status = connection.getResponseCode();
       if (status < 300 || status >= 400) return connection;
       String next = connection.getHeaderField("Location");
