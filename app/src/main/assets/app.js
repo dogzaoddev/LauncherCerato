@@ -23,6 +23,7 @@ const packages = {
   waze: "com.waze",
   maps: "com.google.android.apps.maps",
 };
+const favoriteLabels = { home: "Casa", work: "Trabalho", shop: "Oficina" };
 let state = {
     oil: {},
     media: {},
@@ -51,6 +52,15 @@ function set(id, text) {
 }
 function update(s) {
   state = s;
+  document.querySelectorAll("[data-favorite]").forEach((button) => {
+    const key = button.dataset.favorite;
+    const saved = Boolean(s.favorites?.[key]);
+    button.dataset.saved = saved;
+    button.setAttribute(
+      "aria-label",
+      (saved ? "Navegar para " : "Cadastrar ") + favoriteLabels[key],
+    );
+  });
   const m = s.media,
     o = s.oil;
   set(
@@ -161,6 +171,7 @@ const headings = {
   weather: "Clima",
   settings: "Configurações",
   vehicle: "Veículo",
+  favorites: "Destinos favoritos",
 };
 function openPage(p) {
   if (p !== "dash" && !headings[p]) return;
@@ -181,11 +192,43 @@ function openPage(p) {
   if (p === "weather") renderWeather();
   if (p === "vehicle") vehicleForm();
   if (p === "settings") renderSettings();
+  if (p === "favorites") favoritesForm();
 }
 function backPage() {
   if (page === "dash") return false;
   openPage("dash");
   return true;
+}
+function favoritesForm() {
+  const box = surface();
+  const form = el("form");
+  const fields = el("div", null, "form-grid");
+  for (const [key, label] of Object.entries(favoriteLabels)) {
+    const group = el("label", label);
+    const input = el("input");
+    input.name = key;
+    input.type = "text";
+    input.maxLength = 240;
+    input.placeholder = "Rua, número e cidade";
+    input.value = state.favorites?.[key] || "";
+    group.append(input);
+    fields.append(group);
+  }
+  const save = el("button", "Salvar destinos", "btn primary");
+  save.type = "submit";
+  form.append(
+    fields,
+    el("p", "Deixe o endereço em branco para remover um destino.", "muted"),
+    save,
+  );
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    action(
+      "saveFavorites",
+      JSON.stringify(Object.fromEntries(new FormData(form))),
+    );
+  };
+  box.append(form);
 }
 function oilForm(isNew) {
   $("content").replaceChildren();
@@ -407,6 +450,11 @@ function renderSettings() {
     permission("Avisos de manutenção", "notifications", state.notifications);
   } else if (tab === "Navegação") {
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
+    row(
+      box,
+      "Destinos favoritos",
+      button("Editar endereços", () => openPage("favorites")),
+    );
     const range = el("input");
     range.type = "range";
     range.min = 0;
@@ -473,7 +521,15 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset;
-  if (d.page) openPage(d.page);
+  if (d.favorite) {
+    if (state.favorites?.[d.favorite]) action("routeFavorite", d.favorite);
+    else {
+      openPage("favorites");
+      $("content")
+        .querySelector('[name="' + d.favorite + '"]')
+        .focus();
+    }
+  } else if (d.page) openPage(d.page);
   else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);

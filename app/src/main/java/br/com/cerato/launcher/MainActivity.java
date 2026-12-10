@@ -19,6 +19,7 @@ import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
+  private static final List<String> FAVORITES = Arrays.asList("home", "work", "shop");
   private WebView web;
   private final Updates updates = new Updates(this);
   private SharedPreferences prefs;
@@ -161,8 +162,11 @@ public class MainActivity extends Activity {
   }
 
   void navigate(String pkg) {
-    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-    if (i == null) {
+    navigate(pkg, getPackageManager().getLaunchIntentForPackage(pkg));
+  }
+
+  private void navigate(String pkg, Intent i) {
+    if (i == null || i.resolveActivity(getPackageManager()) == null) {
       toast("Instale o navegador escolhido ou selecione outro em Configurações.");
       return;
     }
@@ -190,6 +194,9 @@ public class MainActivity extends Activity {
     if (!loaded || !active) return;
     try {
       JSONObject s = new JSONObject();
+      JSONObject favorites = new JSONObject();
+      for (String key : FAVORITES) favorites.put(key, prefs.getString("favorite_" + key, ""));
+      s.put("favorites", favorites);
       Garage db = Garage.of(this);
       String day = LocalDate.now().toString();
       s.put("km", db.km())
@@ -265,6 +272,35 @@ public class MainActivity extends Activity {
     switch (type) {
       case "navigate":
         navigate(gpsApp());
+        break;
+      case "saveFavorites":
+        JSONObject favorites = new JSONObject(value);
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : FAVORITES) {
+          String address = favorites.getString(key).trim();
+          if (address.length() > 240)
+            throw new IllegalArgumentException("Use até 240 caracteres por endereço.");
+          if (address.isEmpty()) editor.remove("favorite_" + key);
+          else editor.putString("favorite_" + key, address);
+        }
+        editor.apply();
+        toast("Destinos salvos");
+        web.evaluateJavascript("openPage('dash')", null);
+        break;
+      case "routeFavorite":
+        if (!FAVORITES.contains(value)) break;
+        String address = prefs.getString("favorite_" + value, "");
+        if (address.isEmpty()) break;
+        String navigator = gpsApp();
+        Uri route =
+            MapOverlay.WAZE.equals(navigator)
+                ? Uri.parse("https://waze.com/ul")
+                    .buildUpon()
+                    .appendQueryParameter("q", address)
+                    .appendQueryParameter("navigate", "yes")
+                    .build()
+                : Uri.parse("google.navigation:q=" + Uri.encode(address));
+        navigate(navigator, new Intent(Intent.ACTION_VIEW, route).setPackage(navigator));
         break;
       case "open":
         if (MapOverlay.WAZE.equals(value) || MapOverlay.MAPS.equals(value)) {

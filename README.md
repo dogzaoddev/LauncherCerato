@@ -46,3 +46,7 @@ Para publicar uma atualização, aumente o versionCode, compile com a mesma chav
 ## Som na central
 
 Os avisos de manutenção, viagem e navegação do Cerato usam canais silenciosos. Em **Configurações → Música**, há atalhos para o som da central e as notificações do navegador selecionado. Para manter as instruções faladas do Waze, ajuste a voz dentro do Waze. O Android, o Spotify e o firmware decidem se um som de outro app reduz o volume da música ou interrompe a reprodução.
+
+## Destinos favoritos
+
+Casa, Trabalho e Oficina ficam entre o botão de navegação e os atalhos da dashboard. Toque em um destino vazio para cadastrá-lo. Use **Configurações → Navegação → Editar endereços** para alterar ou remover um endereço. Os endereços ficam na central. Ao tocar num destino cadastrado, o Cerato envia o endereço ao Waze ou Google Maps selecionado nas configurações.

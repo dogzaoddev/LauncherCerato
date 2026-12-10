@@ -260,7 +260,7 @@ progress::-webkit-progress-value {
 .stack {
   min-width: 0;
   display: grid;
-  grid-template-rows: 1.02fr 1fr 0.87fr 1.1fr;
+  grid-template-rows: 1.02fr 1fr 0.87fr minmax(42px, 0.52fr) 1fr;
   gap: var(--gap);
 }
 .vehicle {
@@ -378,6 +378,29 @@ progress::-webkit-progress-value {
   letter-spacing: 0;
   font-size: 0.9rem;
 }
+.favorites {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.favorites button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-width: 0;
+  border-radius: 0.7em;
+}
+.favorites i {
+  display: inline-flex;
+}
+.favorites button img {
+  width: 1.05em;
+  height: 1.05em;
+}
+.favorites button[data-saved="true"] {
+  border-color: #663045;
+}
 .shortcuts {
   grid-template-columns: repeat(4, 1fr);
 }
@@ -390,8 +413,8 @@ progress::-webkit-progress-value {
 .shortcuts b {
   display: grid;
   place-items: center;
-  width: 8vh;
-  height: 8vh;
+  width: 6vh;
+  height: 6vh;
   border-radius: 26%;
   background: #386fad;
   font-size: 1.5rem;
