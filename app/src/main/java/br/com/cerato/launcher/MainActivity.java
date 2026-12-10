@@ -20,6 +20,7 @@ import org.json.*;
 
 public class MainActivity extends Activity {
   private WebView web;
+  private final Updates updates = new Updates(this);
   private SharedPreferences prefs;
   private boolean active, loaded, autoNav;
   private final Handler handler = new Handler(Looper.getMainLooper());
@@ -104,7 +105,7 @@ public class MainActivity extends Activity {
       autoNav = false;
       handler.post(
           () -> {
-            if (active) navigate();
+            if (active) navigate(gpsApp());
           });
     }
   }
@@ -159,19 +160,17 @@ public class MainActivity extends Activity {
     startActivity(i);
   }
 
-  void navigate() {
-    String pkg = gpsApp();
+  void navigate(String pkg) {
     Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
     if (i == null) {
       toast("Instale o navegador escolhido ou selecione outro em Configurações.");
       return;
     }
-    if (!Settings.canDrawOverlays(this) || !MapOverlay.usageAllowed(this)) {
+    if (!Settings.canDrawOverlays(this)) {
       new AlertDialog.Builder(this)
           .setTitle("Cartões sobre o mapa")
           .setMessage(
-              "Ative a sobreposição para desenhar os cartões e o acesso de uso para recolhê-los ao"
-                  + " sair do navegador.")
+              "Ative “Exibir sobre outros apps” para o Cerato nas configurações do Android.")
           .setPositiveButton(
               "Configurar", (d, w) -> web.evaluateJavascript("openPage('settings')", null))
           .setNegativeButton("Só mapa", (d, w) -> startActivity(i))
@@ -179,7 +178,12 @@ public class MainActivity extends Activity {
       return;
     }
     startForegroundService(new Intent(this, MapOverlay.class).putExtra("package", pkg));
-    startActivity(i);
+    try {
+      startActivity(i);
+    } catch (ActivityNotFoundException | SecurityException error) {
+      stopService(new Intent(this, MapOverlay.class));
+      throw error;
+    }
   }
 
   private void sendState() {
@@ -196,7 +200,6 @@ public class MainActivity extends Activity {
       Location l = DriveService.fix;
       if (DriveService.fresh()) {
         if (l.hasSpeed()) s.put("speed", Math.round(l.getSpeed() * 3.6));
-        s.put("accuracy", Math.round(l.getAccuracy())).put("sat", DriveService.satellites);
         if (System.currentTimeMillis() - prefs.getLong("streetTime", 0) < 300000)
           s.put("street", prefs.getString("street", ""));
       }
@@ -261,14 +264,14 @@ public class MainActivity extends Activity {
   private void handle(String type, String value) throws JSONException {
     switch (type) {
       case "navigate":
-        navigate();
+        navigate(gpsApp());
         break;
       case "open":
-        if (Arrays.asList(
-                MapOverlay.WAZE,
-                MapOverlay.MAPS,
-                MediaAccess.SPOTIFY,
-                "com.google.android.apps.youtube.music")
+        if (MapOverlay.WAZE.equals(value) || MapOverlay.MAPS.equals(value)) {
+          navigate(value);
+          break;
+        }
+        if (Arrays.asList(MediaAccess.SPOTIFY, "com.google.android.apps.youtube.music")
             .contains(value)) launch(value);
         break;
       case "media":
@@ -307,6 +310,9 @@ public class MainActivity extends Activity {
           web.evaluateJavascript("openPage('dash')", null);
           break;
         }
+      case "updates":
+        updates.check();
+        break;
       case "history":
         web.evaluateJavascript("showHistory(" + Garage.of(this).history() + ")", null);
         break;

@@ -61,15 +61,6 @@ function update(s) {
     }),
   );
   set("network", (s.bluetooth ? "Bluetooth   ·   " : "") + s.network);
-  set(
-    "gps",
-    s.accuracy != null
-      ? "GPS · " + s.sat + " sat.   " + s.accuracy + " m"
-      : s.gps
-        ? "GPS · aguardando sinal"
-        : "Ativar GPS",
-  );
-  $("gpsDot").style.background = s.accuracy != null ? "#3bd482" : "#888";
   set("car", s.car);
   set("street", s.street || "");
   set("speed", s.speed ?? "—");
@@ -396,6 +387,12 @@ function renderSettings() {
     );
   }
   if (tab === "Inicialização") {
+    row(
+      box,
+      "Atualizações pelo GitHub",
+      button("Verificar atualizações", () => action("updates")),
+    );
+
     choice("Ao abrir o launcher", "autoNav", [
       "Dashboard",
       state.maps ? "Maps com cartões" : "Waze com cartões",
@@ -425,7 +422,11 @@ function renderSettings() {
     row(box, "Prévia sobre o mapa", preview);
     choice("Velocidade na aba recolhida", "tabSpeed", ["Ocultar", "Mostrar"]);
     permission("Exibir sobre o navegador", "overlay", state.overlay);
-    permission("Detectar saída do navegador", "usage", state.usage);
+    permission(
+      "Fechar cartões ao sair do mapa (opcional)",
+      "usage",
+      state.usage,
+    );
   } else if (tab === "Música") {
     permission(
       "Sessão de mídia do Spotify · acesso às notificações",

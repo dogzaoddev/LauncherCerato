@@ -12,18 +12,9 @@ import org.json.*;
 public class DriveService extends Service implements LocationListener {
   static final int OIL_ALERT_ID = 12;
   static Location fix;
-  static int satellites;
   private Location anchor;
   private long trip, lastMovement;
   private LocationManager manager;
-  private final GnssStatus.Callback sky =
-      new GnssStatus.Callback() {
-        public void onSatelliteStatusChanged(GnssStatus status) {
-          satellites = 0;
-          for (int i = 0; i < status.getSatelliteCount(); i++)
-            if (status.usedInFix(i)) satellites++;
-        }
-      };
 
   static boolean allowed(Context c) {
     return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -62,11 +53,12 @@ public class DriveService extends Service implements LocationListener {
             "Viagem Cerato",
             "GPS ativo · registrando distância",
             NotificationManager.IMPORTANCE_LOW));
+    signalHandler.removeCallbacks(signalCheck);
+    signalHandler.post(signalCheck);
     if (manager == null) {
       manager = getSystemService(LocationManager.class);
       try {
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this);
-        manager.registerGnssStatusCallback(sky, new Handler(Looper.getMainLooper()));
       } catch (IllegalArgumentException | SecurityException e) {
         stopSelf();
       }
@@ -131,6 +123,25 @@ public class DriveService extends Service implements LocationListener {
     }
   }
 
+  private final Handler signalHandler = new Handler(Looper.getMainLooper());
+  private boolean signalConnected;
+  private final Runnable signalCheck =
+      new Runnable() {
+        @Override
+        public void run() {
+          boolean connected = fresh();
+          if (connected != signalConnected) {
+            signalConnected = connected;
+            android.widget.Toast.makeText(
+                    DriveService.this,
+                    connected ? "GPS conectado" : "Sinal de GPS perdido",
+                    android.widget.Toast.LENGTH_SHORT)
+                .show();
+          }
+          signalHandler.postDelayed(this, 1000);
+        }
+      };
+
   static boolean fresh() {
     return fix != null
         && SystemClock.elapsedRealtime() - fix.getElapsedRealtimeNanos() / 1000000 < 15000;
@@ -139,7 +150,6 @@ public class DriveService extends Service implements LocationListener {
   public void onProviderDisabled(String name) {
     fix = null;
     anchor = null;
-    satellites = 0;
   }
 
   public void onProviderEnabled(String name) {}
@@ -151,12 +161,11 @@ public class DriveService extends Service implements LocationListener {
   }
 
   public void onDestroy() {
+    signalHandler.removeCallbacks(signalCheck);
     if (manager != null) {
       manager.removeUpdates(this);
-      manager.unregisterGnssStatusCallback(sky);
     }
     fix = null;
-    satellites = 0;
     super.onDestroy();
   }
 }

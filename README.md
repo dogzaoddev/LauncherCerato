@@ -18,9 +18,9 @@ O fluxo Android no GitHub Actions também gera o artefato LauncherCerato-debug. 
 1. Instale o Waze ou Google Maps e faça login no Spotify instalado na central.
 2. Na engrenagem da dashboard, abra **Inicialização**. Conceda localização precisa para o registro de viagens e notificações para os alertas de óleo. O serviço mostra uma notificação durante o registro. O interruptor permite encerrá-lo.
 3. Em **Música**, permita o acesso às notificações e inicie uma faixa no Spotify. O Cerato consulta a sessão de mídia do Spotify para exibir título, artista, capa disponível e controles. Aleatório e repetir dependem das ações oferecidas pelo player.
-4. Em **Navegação**, escolha o navegador e conceda **Exibir sobre outros apps** e **Acesso de uso**. A segunda autorização permite detectar a saída do navegador e remover os cartões. A opção **Só mapa** permite navegar sem essas permissões.
+4. Em **Navegação**, escolha o navegador e conceda **Exibir sobre outros apps**. O **Acesso de uso** é opcional e permite fechar os cartões automaticamente quando o Android informa a saída do navegador. Se a central não fornece esses eventos, use **Sair do modo** no painel ou na notificação. A opção **Só mapa** abre o navegador sem cartões.
 5. Toque no cartão **Troca de óleo**. Informe a leitura atual do odômetro, a leitura da última troca, o km previsto da próxima e a antecedência do aviso. Para uma nova troca, use **Registrar nova troca**. Para corrigir a atual, use **Salvar quilometragens**.
-6. **Waze de fundo** abre o navegador com um degradê contínuo por trás dos cartões. **Esconder** recolhe a camada, **Mostrar** restaura os cartões, **Cerato** volta à dashboard e **Sair do modo** encerra a sobreposição. Para iniciar diretamente no navegador, selecione a preferência em **Inicialização**. A retomada ao ligar a ignição depende do firmware e da seleção de tela inicial padrão.
+6. O atalho **Waze** ou o botão **Waze de fundo** abre o navegador com um degradê contínuo por trás dos cartões. **Esconder** recolhe a camada, **Mostrar** restaura os cartões, **Cerato** volta à dashboard e **Sair do modo** encerra a sobreposição. Para iniciar diretamente no navegador, selecione a preferência em **Inicialização**. A retomada ao ligar a ignição depende do firmware e da seleção de tela inicial padrão.
 
 ## Dados e integração
 
@@ -36,3 +36,9 @@ Com o carro estacionado, confira leitura das capas e comandos do Spotify, autori
 
 Fontes Barlow Semi Condensed e ícones Lucide acompanham suas licenças em app/src/main/assets.
 
+
+## Atualizações pelo GitHub
+
+Na central, abra **Configurações → Inicialização → Verificar atualizações**. O app consulta a última release pública, baixa o pacote quando há uma versão mais recente e confere o identificador, a versão e a assinatura. O instalador do Android pede confirmação. Na primeira vez, o Android pode pedir autorização para instalar pela fonte Cerato.
+
+Para publicar uma atualização, aumente o versionCode, compile com a mesma chave usada nas instalações que serão atualizadas e anexe o arquivo LauncherCerato-<versionCode>.apk à release pública. O artefato de teste é assinado com a chave usada no primeiro APK fornecido pela nuvem. Preserve essa chave fora do GitHub. Se um APK veio de outra compilação com uma chave diferente, o Android exige um pacote assinado com aquela chave para preservar os dados.

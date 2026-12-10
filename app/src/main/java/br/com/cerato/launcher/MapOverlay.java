@@ -22,8 +22,9 @@ public class MapOverlay extends Service {
   private ImageView art;
   private ProgressBar progress;
   private boolean hidden, seen;
-  private long started, eventCursor;
-  private String target, lastForeground = "", lastCover = "";
+  private long foreignSince;
+  private long eventCursor;
+  private String target, lastCover = "";
   private int width, height, col, gap;
 
   static boolean usageAllowed(Context c) {
@@ -33,26 +34,56 @@ public class MapOverlay extends Service {
         == AppOpsManager.MODE_ALLOWED;
   }
 
+  private final BroadcastReceiver screenOff =
+      new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+          stopSelf();
+        }
+      };
+
+  @Override
+  public void onCreate() {
+    super.onCreate();
+    registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+  }
+
   public int onStartCommand(Intent i, int flags, int id) {
+    if (i != null && "stop".equals(i.getAction())) {
+      stopSelf();
+      return START_NOT_STICKY;
+    }
+    PendingIntent stop =
+        PendingIntent.getService(
+            this,
+            0,
+            new Intent(this, MapOverlay.class).setAction("stop"),
+            PendingIntent.FLAG_IMMUTABLE);
+    NotificationManager notifications = getSystemService(NotificationManager.class);
+    notifications.createNotificationChannel(
+        new NotificationChannel("map", "Painel de navegação", NotificationManager.IMPORTANCE_LOW));
     startForeground(
         11,
-        DriveService.notice(
-            this,
-            "map",
-            "Painel de navegação",
-            "Cartões do Cerato sobre o mapa",
-            NotificationManager.IMPORTANCE_LOW));
-    if (i == null || !Settings.canDrawOverlays(this) || !usageAllowed(this)) {
+        new Notification.Builder(this, "map")
+            .setSmallIcon(R.drawable.cerato)
+            .setContentTitle("Painel de navegação ativo")
+            .addAction(new Notification.Action.Builder(null, "Sair do modo", stop).build())
+            .setOngoing(true)
+            .build());
+    if (i == null || !Settings.canDrawOverlays(this)) {
       stopSelf();
       return START_NOT_STICKY;
     }
     target = i.getStringExtra("package");
+    if (!WAZE.equals(target) && !MAPS.equals(target)) {
+      stopSelf();
+      return START_NOT_STICKY;
+    }
     windows = getSystemService(WindowManager.class);
-    started = System.currentTimeMillis();
-    eventCursor = started - 1500;
+    eventCursor = System.currentTimeMillis() - 1000;
+    foreignSince = 0;
     seen = false;
     hidden = false;
-    lastForeground = "";
     clear();
     handler.removeCallbacks(tick);
     handler.post(tick);
@@ -62,37 +93,62 @@ public class MapOverlay extends Service {
   private final Runnable tick =
       new Runnable() {
         public void run() {
-          if (!Settings.canDrawOverlays(MapOverlay.this) || !usageAllowed(MapOverlay.this)) {
+          if (!Settings.canDrawOverlays(MapOverlay.this)) {
             stopSelf();
             return;
           }
-          long now = System.currentTimeMillis();
-          UsageEvents events =
-              getSystemService(UsageStatsManager.class).queryEvents(eventCursor, now);
-          eventCursor = now;
-          UsageEvents.Event event = new UsageEvents.Event();
-          if (events != null)
-            while (events.hasNextEvent()) {
-              events.getNextEvent(event);
-              if (event.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND)
-                lastForeground = event.getPackageName();
-            }
-          if (target != null && target.equals(lastForeground)) {
-            seen = true;
+          if (usageAllowed(MapOverlay.this)) {
             try {
-              if (layers.isEmpty()) layout();
-              refresh();
-            } catch (WindowManager.BadTokenException | SecurityException e) {
-              stopSelf();
-              return;
+              updateForeground();
+            } catch (SecurityException error) {
+              // The firmware can deny event queries even when the permission is enabled.
+              foreignSince = 0;
             }
-          } else if (seen || now - started > 8000) {
+          }
+          if (foreignSince != 0 && SystemClock.elapsedRealtime() - foreignSince >= 1500) {
+            stopSelf();
+            return;
+          }
+          try {
+            if (layers.isEmpty()) layout();
+            refresh();
+          } catch (WindowManager.BadTokenException
+              | WindowManager.InvalidDisplayException
+              | SecurityException e) {
+            android.util.Log.w("CeratoOverlay", "O Android recusou a janela dos cartões", e);
+            Toast.makeText(
+                    MapOverlay.this,
+                    "A central bloqueou os cartões sobre o mapa.",
+                    Toast.LENGTH_SHORT)
+                .show();
             stopSelf();
             return;
           }
           handler.postDelayed(this, 500);
         }
       };
+
+  // Usage data only closes a session after the navigator has actually been observed.
+  // Some head-unit firmwares delay or omit these events.
+  private void updateForeground() {
+    long now = System.currentTimeMillis();
+    if (now < eventCursor) eventCursor = now - 1000;
+    UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(eventCursor, now);
+    eventCursor = now;
+    if (events == null) return;
+    UsageEvents.Event event = new UsageEvents.Event();
+    while (events.hasNextEvent()) {
+      events.getNextEvent(event);
+      if (event.getEventType() != UsageEvents.Event.ACTIVITY_RESUMED) continue;
+      String foreground = event.getPackageName();
+      if (target.equals(foreground)) seen = true;
+      if (target.equals(foreground) || "com.android.systemui".equals(foreground)) {
+        foreignSince = 0;
+      } else if (seen && foreignSince == 0) {
+        foreignSince = SystemClock.elapsedRealtime();
+      }
+    }
+  }
 
   private void add(View v, int w, int h, int x, int y, boolean interactive, float alpha) {
     int flags =
@@ -327,6 +383,7 @@ public class MapOverlay extends Service {
 
   public void onDestroy() {
     handler.removeCallbacks(tick);
+    unregisterReceiver(screenOff);
     clear();
     super.onDestroy();
   }
