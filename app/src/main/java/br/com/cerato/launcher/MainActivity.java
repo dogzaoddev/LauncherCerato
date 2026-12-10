@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import androidx.webkit.WebViewAssetLoader;
 import java.time.*;
 import java.util.*;
 import org.json.*;
@@ -46,9 +47,22 @@ public class MainActivity extends Activity {
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setAllowContentAccess(false);
     web.getSettings().setAllowFileAccess(false);
-    web.getSettings().setBlockNetworkLoads(true);
+    WebViewAssetLoader assets =
+        new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
     web.setWebViewClient(
         new WebViewClient() {
+          public WebResourceResponse shouldInterceptRequest(
+              WebView view, WebResourceRequest request) {
+            if ("data".equals(request.getUrl().getScheme())) return null;
+            WebResourceResponse local = assets.shouldInterceptRequest(request.getUrl());
+            return local != null
+                ? local
+                : new WebResourceResponse(
+                    "text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(), null);
+          }
+
           public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             return true;
           }
@@ -59,7 +73,7 @@ public class MainActivity extends Activity {
           }
         });
     web.addJavascriptInterface(new Commands(), "Cerato");
-    web.loadUrl("file:///android_asset/index.html");
+    web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
   }
 
   private void immersive() {

@@ -24,8 +24,60 @@ public class MediaAccess extends NotificationListenerService {
     return null;
   }
 
-  private static Bitmap previousArt;
-  private static String cover = "";
+  private static final java.util.concurrent.ExecutorService artworkWorker =
+      java.util.concurrent.Executors.newSingleThreadExecutor();
+  private static String artworkKey;
+  private static volatile String cover = "";
+
+  private static String encode(Bitmap art) {
+    if (art == null || art.isRecycled()) return "";
+    int size = Math.min(360, Math.max(art.getWidth(), art.getHeight()));
+    double scale = (double) size / Math.max(art.getWidth(), art.getHeight());
+    Bitmap thumb =
+        Bitmap.createScaledBitmap(
+            art,
+            Math.max(1, (int) (art.getWidth() * scale)),
+            Math.max(1, (int) (art.getHeight() * scale)),
+            true);
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    thumb.compress(Bitmap.CompressFormat.JPEG, 82, bytes);
+    return "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+  }
+
+  private static synchronized void artwork(Context context, MediaMetadata meta) {
+    android.media.MediaDescription description = meta.getDescription();
+    Bitmap bitmap = description.getIconBitmap();
+    android.net.Uri uri = description.getIconUri();
+    String key =
+        description.getMediaId()
+            + "|"
+            + description.getTitle()
+            + "|"
+            + description.getSubtitle()
+            + "|"
+            + uri
+            + "|"
+            + (bitmap != null);
+    if (key.equals(artworkKey)) return;
+    artworkKey = key;
+    cover = "";
+    if (bitmap == null && (uri == null || !"content".equals(uri.getScheme()))) return;
+    android.content.ContentResolver resolver = context.getContentResolver();
+    artworkWorker.execute(
+        () -> {
+          try {
+            Bitmap img = bitmap;
+            if (img == null && android.os.Build.VERSION.SDK_INT >= 29) {
+              img = resolver.loadThumbnail(uri, new android.util.Size(360, 360), null);
+            }
+            String result = encode(img);
+            synchronized (MediaAccess.class) {
+              if (key.equals(artworkKey)) cover = result;
+            }
+          } catch (IOException | RuntimeException ignored) {
+          }
+        });
+  }
 
   static JSONObject snapshot(Context c) throws JSONException {
     MediaController player = controller(c);
@@ -38,25 +90,7 @@ public class MediaAccess extends NotificationListenerService {
         .put("artist", meta.getString(MediaMetadata.METADATA_KEY_ARTIST))
         .put("album", meta.getString(MediaMetadata.METADATA_KEY_ALBUM))
         .put("duration", meta.getLong(MediaMetadata.METADATA_KEY_DURATION));
-    Bitmap art = meta.getDescription().getIconBitmap();
-    if (art != previousArt) {
-      previousArt = art;
-      cover = "";
-      if (art != null && !art.isRecycled()) {
-        int size = Math.min(360, Math.max(art.getWidth(), art.getHeight()));
-        double scale = (double) size / Math.max(art.getWidth(), art.getHeight());
-        Bitmap thumb =
-            Bitmap.createScaledBitmap(
-                art,
-                Math.max(1, (int) (art.getWidth() * scale)),
-                Math.max(1, (int) (art.getHeight() * scale)),
-                true);
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        thumb.compress(Bitmap.CompressFormat.JPEG, 82, bytes);
-        cover =
-            "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
-      }
-    }
+    artwork(c, meta);
     o.put("cover", cover);
     if (playback != null) {
       boolean playing = playback.getState() == PlaybackState.STATE_PLAYING;
