@@ -49,16 +49,8 @@ public class MapOverlay extends Service {
   }
 
   public int onStartCommand(Intent i, int flags, int id) {
-    if (i != null && "stop".equals(i.getAction())) {
-      stopSelf();
-      return START_NOT_STICKY;
-    }
-    PendingIntent stop =
-        PendingIntent.getService(
-            this,
-            0,
-            new Intent(this, MapOverlay.class).setAction("stop"),
-            PendingIntent.FLAG_IMMUTABLE);
+    PendingIntent dashboard =
+        PendingIntent.getActivity(this, 0, dashboardIntent(), PendingIntent.FLAG_IMMUTABLE);
     NotificationManager notifications = getSystemService(NotificationManager.class);
     notifications.createNotificationChannel(
         new NotificationChannel("map", "Painel de navegação", NotificationManager.IMPORTANCE_LOW));
@@ -67,7 +59,7 @@ public class MapOverlay extends Service {
         new Notification.Builder(this, "map")
             .setSmallIcon(R.drawable.cerato)
             .setContentTitle("Painel de navegação ativo")
-            .addAction(new Notification.Action.Builder(null, "Sair do modo", stop).build())
+            .addAction(new Notification.Action.Builder(null, "Sair do modo", dashboard).build())
             .setOngoing(true)
             .build());
     if (i == null || !Settings.canDrawOverlays(this)) {
@@ -234,7 +226,7 @@ public class MapOverlay extends Service {
               opacity,
               getSystemService(android.hardware.input.InputManager.class)
                   .getMaximumObscuringOpacityForTouch());
-    add(shade, width * 58 / 100, height, 0, 0, false, opacity);
+    add(shade, width * 66 / 100, height, 0, 0, false, opacity);
     LinearLayout top = card(false);
     weighted(top, speed);
     street = label("", 15);
@@ -319,15 +311,19 @@ public class MapOverlay extends Service {
     weighted(footer, home);
     weighted(footer, exit);
     add(footer, col, height / 12, gap, height - height / 12 - gap, true, 1);
-    exit.setOnClickListener(v -> stopSelf());
-    home.setOnClickListener(
-        v -> {
-          startActivity(
-              new Intent(this, MainActivity.class)
-                  .putExtra("dashboard", true)
-                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-          stopSelf();
-        });
+    exit.setOnClickListener(v -> returnToDashboard());
+    home.setOnClickListener(v -> returnToDashboard());
+  }
+
+  private Intent dashboardIntent() {
+    return new Intent(this, MainActivity.class)
+        .putExtra("dashboard", true)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+  }
+
+  private void returnToDashboard() {
+    startActivity(dashboardIntent());
+    stopSelf();
   }
 
   private void refresh() {
