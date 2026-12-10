@@ -564,3 +564,21 @@ select {
   background: #66192b;
   border-color: #ee3654;
 }
+
+.address-row {
+  gap: 0.8em;
+  padding: 0.55em 0;
+}
+.address-destination {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  gap: 0.2em;
+  overflow-wrap: anywhere;
+}
+.address-actions {
+  display: flex;
+  gap: 0.6em;
+  margin-top: 0.9em;
+}

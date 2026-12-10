@@ -23,7 +23,7 @@ const packages = {
   waze: "com.waze",
   maps: "com.google.android.apps.maps",
 };
-const favoriteLabels = { home: "Casa", work: "Trabalho", shop: "Oficina" };
+const favoriteLabels = { home: "Casa", work: "Trabalho" };
 let state = {
     oil: {},
     media: {},
@@ -172,6 +172,8 @@ const headings = {
   settings: "Configurações",
   vehicle: "Veículo",
   favorites: "Destinos favoritos",
+  addresses: "Outros endereços",
+  addressForm: "Cadastrar endereço",
 };
 function openPage(p) {
   if (p !== "dash" && !headings[p]) return;
@@ -193,10 +195,11 @@ function openPage(p) {
   if (p === "vehicle") vehicleForm();
   if (p === "settings") renderSettings();
   if (p === "favorites") favoritesForm();
+  if (p === "addresses") renderAddresses();
 }
 function backPage() {
   if (page === "dash") return false;
-  openPage("dash");
+  openPage(page === "addressForm" ? "addresses" : "dash");
   return true;
 }
 function favoritesForm() {
@@ -227,6 +230,69 @@ function favoritesForm() {
       "saveFavorites",
       JSON.stringify(Object.fromEntries(new FormData(form))),
     );
+  };
+  box.append(form);
+}
+function renderAddresses() {
+  const box = surface();
+  box.append(button("Adicionar endereço", () => addressForm(), true));
+  const items = state.addresses || [];
+  if (!items.length)
+    box.append(
+      el("p", "Cadastre um local para abrir a rota com um toque.", "muted"),
+    );
+  for (const item of items) {
+    const line = el("div", null, "row address-row");
+    const destination = button(item.name, () =>
+      action("routeAddress", item.id),
+    );
+    destination.classList.add("address-destination");
+    destination.append(el("small", item.address, "muted"));
+    destination.setAttribute("aria-label", "Navegar para " + item.name);
+    const edit = button("Editar", () => addressForm(item));
+    edit.setAttribute("aria-label", "Editar " + item.name);
+    line.append(destination, edit);
+    box.append(line);
+  }
+}
+function addressForm(item) {
+  openPage("addressForm");
+  if (item) set("heading", "Editar endereço");
+  const box = surface();
+  const form = el("form");
+  const fields = el("div", null, "form-grid");
+  for (const [key, label, example, max] of [
+    ["name", "Nome do local", "Trabalho 2, Escola, Mercado", 60],
+    ["address", "Endereço", "Rua, número e cidade", 240],
+  ]) {
+    const group = el("label", label);
+    const input = el("input");
+    input.name = key;
+    input.type = "text";
+    input.required = true;
+    input.maxLength = max;
+    input.placeholder = example;
+    input.value = item?.[key] || "";
+    group.append(input);
+    fields.append(group);
+  }
+  const save = el("button", "Salvar endereço", "btn primary");
+  save.type = "submit";
+  const actions = el("div", null, "address-actions");
+  actions.append(save);
+  if (item) {
+    const remove = button("Remover", () => {
+      remove.replaceWith(
+        button("Confirmar remoção", () => action("removeAddress", item.id)),
+      );
+    });
+    actions.append(remove);
+  }
+  form.append(fields, actions);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const result = Object.fromEntries(new FormData(form));
+    action("saveAddress", JSON.stringify({ ...result, id: item?.id || "" }));
   };
   box.append(form);
 }
@@ -450,6 +516,11 @@ function renderSettings() {
     permission("Avisos de manutenção", "notifications", state.notifications);
   } else if (tab === "Navegação") {
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
+    row(
+      box,
+      "Outros endereços",
+      button("Gerenciar endereços", () => openPage("addresses")),
+    );
     row(
       box,
       "Destinos favoritos",

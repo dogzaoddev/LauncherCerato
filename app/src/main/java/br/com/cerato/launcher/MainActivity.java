@@ -19,10 +19,11 @@ import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
-  private static final List<String> FAVORITES = Arrays.asList("home", "work", "shop");
+  private static final List<String> FAVORITES = Arrays.asList("home", "work");
   private WebView web;
   private final Updates updates = new Updates(this);
   private SharedPreferences prefs;
+  private SavedAddresses addresses;
   private boolean active, loaded, autoNav;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable tick =
@@ -38,6 +39,7 @@ public class MainActivity extends Activity {
   public void onCreate(Bundle state) {
     super.onCreate(state);
     prefs = Conditions.prefs(this);
+    addresses = new SavedAddresses(prefs);
     autoNav =
         state == null
             && prefs.getBoolean("autoNav", false)
@@ -196,7 +198,7 @@ public class MainActivity extends Activity {
       JSONObject s = new JSONObject();
       JSONObject favorites = new JSONObject();
       for (String key : FAVORITES) favorites.put(key, prefs.getString("favorite_" + key, ""));
-      s.put("favorites", favorites);
+      s.put("favorites", favorites).put("addresses", addresses.list());
       Garage db = Garage.of(this);
       String day = LocalDate.now().toString();
       s.put("km", db.km())
@@ -290,17 +292,18 @@ public class MainActivity extends Activity {
       case "routeFavorite":
         if (!FAVORITES.contains(value)) break;
         String address = prefs.getString("favorite_" + value, "");
-        if (address.isEmpty()) break;
-        String navigator = gpsApp();
-        Uri route =
-            MapOverlay.WAZE.equals(navigator)
-                ? Uri.parse("https://waze.com/ul")
-                    .buildUpon()
-                    .appendQueryParameter("q", address)
-                    .appendQueryParameter("navigate", "yes")
-                    .build()
-                : Uri.parse("google.navigation:q=" + Uri.encode(address));
-        navigate(navigator, new Intent(Intent.ACTION_VIEW, route).setPackage(navigator));
+        navigateTo(address);
+        break;
+      case "routeAddress":
+        navigateTo(addresses.address(value));
+        break;
+      case "saveAddress":
+        addresses.save(new JSONObject(value));
+        showAddresses();
+        break;
+      case "removeAddress":
+        addresses.remove(value);
+        showAddresses();
         break;
       case "open":
         if (MapOverlay.WAZE.equals(value) || MapOverlay.MAPS.equals(value)) {
@@ -372,6 +375,25 @@ public class MainActivity extends Activity {
         break;
     }
     sendState();
+  }
+
+  private void navigateTo(String address) {
+    if (address.isEmpty()) return;
+    String navigator = gpsApp();
+    Uri route =
+        MapOverlay.WAZE.equals(navigator)
+            ? Uri.parse("https://waze.com/ul")
+                .buildUpon()
+                .appendQueryParameter("q", address)
+                .appendQueryParameter("navigate", "yes")
+                .build()
+            : Uri.parse("google.navigation:q=" + Uri.encode(address));
+    navigate(navigator, new Intent(Intent.ACTION_VIEW, route).setPackage(navigator));
+  }
+
+  private void showAddresses() {
+    sendState();
+    web.evaluateJavascript("openPage('addresses')", null);
   }
 
   private void apps() {

@@ -49,4 +49,6 @@ Os avisos de manutenção, viagem e navegação do Cerato usam canais silencioso
 
 ## Destinos favoritos
 
-Casa, Trabalho e Oficina ficam entre o botão de navegação e os atalhos da dashboard. Toque em um destino vazio para cadastrá-lo. Use **Configurações → Navegação → Editar endereços** para alterar ou remover um endereço. Os endereços ficam na central. Ao tocar num destino cadastrado, o Cerato envia o endereço ao Waze ou Google Maps selecionado nas configurações.
+Casa, Trabalho e Outros endereços ficam entre o botão de navegação e os atalhos da dashboard. Toque em um destino vazio para cadastrá-lo. Use **Configurações → Navegação → Editar endereços** para alterar ou remover um endereço. Os endereços ficam na central. Ao tocar num destino cadastrado, o Cerato envia o endereço ao Waze ou Google Maps selecionado nas configurações.
+
+Em **Outros endereços**, use **Adicionar endereço** para salvar locais com nome e endereço. Toque no nome para abrir uma rota ou em **Editar** para alterar ou remover o local. Um endereço já salvo como Oficina aparece nessa lista.
