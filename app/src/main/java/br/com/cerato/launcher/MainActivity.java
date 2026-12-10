@@ -1,0 +1,366 @@
+package br.com.cerato.launcher;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.*;
+import android.location.Location;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.net.*;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.time.*;
+import java.util.*;
+import org.json.*;
+
+public class MainActivity extends Activity {
+  private WebView web;
+  private SharedPreferences prefs;
+  private boolean active, loaded, autoNav;
+  private final Handler handler = new Handler(Looper.getMainLooper());
+  private final Runnable tick =
+      new Runnable() {
+        public void run() {
+          if (active) {
+            sendState();
+            handler.postDelayed(this, 1000);
+          }
+        }
+      };
+
+  public void onCreate(Bundle state) {
+    super.onCreate(state);
+    prefs = Conditions.prefs(this);
+    autoNav =
+        state == null
+            && prefs.getBoolean("autoNav", false)
+            && !getIntent().getBooleanExtra("dashboard", false);
+    immersive();
+    web = new WebView(this);
+    web.setBackgroundColor(0xff07070a);
+    setContentView(web);
+    web.getSettings().setJavaScriptEnabled(true);
+    web.getSettings().setAllowContentAccess(false);
+    web.getSettings().setAllowFileAccess(false);
+    web.getSettings().setBlockNetworkLoads(true);
+    web.setWebViewClient(
+        new WebViewClient() {
+          public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            return true;
+          }
+
+          public void onPageFinished(WebView view, String url) {
+            loaded = true;
+            sendState();
+          }
+        });
+    web.addJavascriptInterface(new Commands(), "Cerato");
+    web.loadUrl("file:///android_asset/index.html");
+  }
+
+  private void immersive() {
+    getWindow().getDecorView().setSystemUiVisibility(5894);
+  }
+
+  public void onWindowFocusChanged(boolean focus) {
+    super.onWindowFocusChanged(focus);
+    if (focus) immersive();
+  }
+
+  public void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    setIntent(i);
+    autoNav = false;
+    if (web != null) web.evaluateJavascript("window.openPage?.('dash')", null);
+  }
+
+  public void onResume() {
+    super.onResume();
+    active = true;
+    stopService(new Intent(this, MapOverlay.class));
+    startTracking();
+    handler.removeCallbacks(tick);
+    handler.post(tick);
+    if (autoNav) {
+      autoNav = false;
+      handler.post(
+          () -> {
+            if (active) navigate();
+          });
+    }
+  }
+
+  public void onPause() {
+    active = false;
+    handler.removeCallbacks(tick);
+    super.onPause();
+  }
+
+  public void onDestroy() {
+    web.removeJavascriptInterface("Cerato");
+    web.destroy();
+    super.onDestroy();
+  }
+
+  @Override
+  public void onBackPressed() {
+    web.evaluateJavascript(
+        "window.backPage()",
+        result -> {
+          if ("false".equals(result)) super.onBackPressed();
+        });
+  }
+
+  private void startTracking() {
+    if (DriveService.allowed(this) && prefs.getBoolean("tracking", true))
+      startForegroundService(new Intent(this, DriveService.class));
+  }
+
+  public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+    super.onRequestPermissionsResult(request, permissions, results);
+    if (active) startTracking();
+    sendState();
+  }
+
+  void toast(String msg) {
+    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+  }
+
+  String gpsApp() {
+    return prefs.getBoolean("maps", false) ? MapOverlay.MAPS : MapOverlay.WAZE;
+  }
+
+  void launch(String pkg) {
+    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+    if (i == null) {
+      toast("Aplicativo não instalado na central.");
+      return;
+    }
+    startActivity(i);
+  }
+
+  void navigate() {
+    String pkg = gpsApp();
+    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+    if (i == null) {
+      toast("Instale o navegador escolhido ou selecione outro em Configurações.");
+      return;
+    }
+    if (!Settings.canDrawOverlays(this) || !MapOverlay.usageAllowed(this)) {
+      new AlertDialog.Builder(this)
+          .setTitle("Cartões sobre o mapa")
+          .setMessage(
+              "Ative a sobreposição para desenhar os cartões e o acesso de uso para recolhê-los ao"
+                  + " sair do navegador.")
+          .setPositiveButton(
+              "Configurar", (d, w) -> web.evaluateJavascript("openPage('settings')", null))
+          .setNegativeButton("Só mapa", (d, w) -> startActivity(i))
+          .show();
+      return;
+    }
+    startForegroundService(new Intent(this, MapOverlay.class).putExtra("package", pkg));
+    startActivity(i);
+  }
+
+  private void sendState() {
+    if (!loaded || !active) return;
+    try {
+      JSONObject s = new JSONObject();
+      Garage db = Garage.of(this);
+      String day = LocalDate.now().toString();
+      s.put("km", db.km())
+          .put("oil", db.oil())
+          .put("today", db.number("SELECT SUM(meters)/1000 FROM trips WHERE day=?", day))
+          .put("trips", db.number("SELECT COUNT(*) FROM trips WHERE day=?", day))
+          .put("media", MediaAccess.snapshot(this));
+      Location l = DriveService.fix;
+      if (DriveService.fresh()) {
+        if (l.hasSpeed()) s.put("speed", Math.round(l.getSpeed() * 3.6));
+        s.put("accuracy", Math.round(l.getAccuracy())).put("sat", DriveService.satellites);
+        if (System.currentTimeMillis() - prefs.getLong("streetTime", 0) < 300000)
+          s.put("street", prefs.getString("street", ""));
+      }
+      for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
+        s.put(key, prefs.getBoolean(key, key.equals("tabSpeed") || key.equals("tracking")));
+      for (String key : new String[] {"temp", "high", "low"})
+        if (prefs.contains(key)) s.put(key, prefs.getInt(key, 0));
+      s.put("weatherTime", prefs.getLong("weatherTime", 0))
+          .put("shade", prefs.getInt("shade", 70))
+          .put("car", prefs.getString("car", "Cerato 2012"));
+      s.put("overlay", Settings.canDrawOverlays(this))
+          .put("usage", MapOverlay.usageAllowed(this))
+          .put("gps", DriveService.allowed(this))
+          .put(
+              "notifications",
+              getSystemService(NotificationManager.class).areNotificationsEnabled())
+          .put(
+              "mediaAccess",
+              getSystemService(NotificationManager.class)
+                  .isNotificationListenerAccessGranted(new ComponentName(this, MediaAccess.class)));
+      AudioManager audio = getSystemService(AudioManager.class);
+      s.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC));
+      boolean bluetooth =
+          Arrays.stream(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
+              .anyMatch(
+                  device ->
+                      device.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                          || device.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_SCO);
+      s.put("bluetooth", bluetooth);
+      ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+      NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
+      s.put(
+          "network",
+          n == null
+              ? "Offline"
+              : n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                  ? "Wi-Fi"
+                  : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                      ? "Rede móvel"
+                      : "Conectado");
+      web.evaluateJavascript("window.update?.(" + s + ")", null);
+    } catch (JSONException ignored) {
+    }
+  }
+
+  class Commands {
+    @JavascriptInterface
+    public void action(String type, String value) {
+      runOnUiThread(
+          () -> {
+            try {
+              handle(type, value);
+            } catch (ActivityNotFoundException | SecurityException e) {
+              toast("Opção indisponível nesta central.");
+            } catch (JSONException | IllegalArgumentException e) {
+              toast(e.getMessage());
+            }
+          });
+    }
+  }
+
+  private void handle(String type, String value) throws JSONException {
+    switch (type) {
+      case "navigate":
+        navigate();
+        break;
+      case "open":
+        if (Arrays.asList(
+                MapOverlay.WAZE,
+                MapOverlay.MAPS,
+                MediaAccess.SPOTIFY,
+                "com.google.android.apps.youtube.music")
+            .contains(value)) launch(value);
+        break;
+      case "media":
+        MediaAccess.command(this, value);
+        break;
+      case "pref":
+        {
+          JSONObject j = new JSONObject(value);
+          String key = j.getString("key");
+          if (key.equals("shade"))
+            prefs.edit().putInt(key, Math.min(80, Math.max(0, j.getInt("value")))).apply();
+          else if (key.equals("car"))
+            prefs.edit().putString(key, j.getString("value").trim()).apply();
+          else if (Arrays.asList("maps", "autoNav", "tabSpeed", "tracking").contains(key)) {
+            prefs.edit().putBoolean(key, j.getBoolean("value")).apply();
+            if (key.equals("tracking")) {
+              if (j.getBoolean("value")) startTracking();
+              else stopService(new Intent(this, DriveService.class));
+            }
+          }
+          break;
+        }
+      case "oil":
+        {
+          JSONObject j = new JSONObject(value);
+          Garage.of(this)
+              .saveOil(
+                  j.getDouble("last"),
+                  j.getDouble("current"),
+                  j.getDouble("next"),
+                  j.getDouble("warn"),
+                  j.getBoolean("newChange"));
+          DriveService.checkOil(this);
+          toast("Manutenção salva");
+          web.evaluateJavascript("openPage('dash')", null);
+          break;
+        }
+      case "history":
+        web.evaluateJavascript("showHistory(" + Garage.of(this).history() + ")", null);
+        break;
+      case "permission":
+        permission(value);
+        break;
+      case "volume":
+        getSystemService(AudioManager.class)
+            .adjustStreamVolume(
+                AudioManager.STREAM_MUSIC, value.equals("+") ? 1 : -1, AudioManager.FLAG_SHOW_UI);
+        break;
+      case "brightness":
+        {
+          WindowManager.LayoutParams params = getWindow().getAttributes();
+          params.screenBrightness = params.screenBrightness == 0.25f ? -1f : 0.25f;
+          getWindow().setAttributes(params);
+          break;
+        }
+      case "apps":
+        apps();
+        break;
+    }
+    sendState();
+  }
+
+  private void apps() {
+    Intent filter = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+    List<ResolveInfo> list = getPackageManager().queryIntentActivities(filter, 0);
+    list.sort(new ResolveInfo.DisplayNameComparator(getPackageManager()));
+    String[] names =
+        list.stream().map(r -> r.loadLabel(getPackageManager()).toString()).toArray(String[]::new);
+    new AlertDialog.Builder(this)
+        .setTitle("Aplicativos")
+        .setItems(names, (d, i) -> launch(list.get(i).activityInfo.packageName))
+        .show();
+  }
+
+  private void permission(String name) {
+    switch (name) {
+      case "gps":
+        requestPermissions(
+            new String[] {
+              Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+            },
+            2);
+        break;
+      case "overlay":
+        startActivity(
+            new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getPackageName())));
+        break;
+      case "usage":
+        startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        break;
+      case "media":
+        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        break;
+      case "home":
+        startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        break;
+      case "notifications":
+        if (Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED)
+          requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 3);
+        else
+          startActivity(
+              new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                  .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        break;
+    }
+  }
+}

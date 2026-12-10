@@ -1,0 +1,38 @@
+# Launcher Cerato
+
+Launcher horizontal para centrais Android, desenvolvido para a York K1000 com Android 15. A dashboard local reúne o player do Spotify, o veículo em texto, manutenção, distância diária, clima e atalhos. Os serviços Android em Java cuidam do GPS, mídia e janelas flutuantes. A dashboard usa HTML, CSS e JavaScript empacotados no APK.
+
+## Compilar e instalar
+
+Com JDK 17, Android SDK Platform 35 e Build Tools 34 instalados, configure o caminho do SDK no Android Studio ou em ANDROID_HOME. Na raiz, execute:
+
+```sh
+./gradlew testDebugUnitTest assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+O fluxo Android no GitHub Actions também gera o artefato LauncherCerato-debug. A chave de debug é para testes. Para distribuir atualizações à loja, use uma chave de release estável.
+
+## Primeiro uso na central
+
+1. Instale o Waze ou Google Maps e faça login no Spotify instalado na central.
+2. Na engrenagem da dashboard, abra **Inicialização**. Conceda localização precisa para o registro de viagens e notificações para os alertas de óleo. O serviço mostra uma notificação durante o registro. O interruptor permite encerrá-lo.
+3. Em **Música**, permita o acesso às notificações e inicie uma faixa no Spotify. O Cerato consulta a sessão de mídia do Spotify para exibir título, artista, capa disponível e controles. Aleatório e repetir dependem das ações oferecidas pelo player.
+4. Em **Navegação**, escolha o navegador e conceda **Exibir sobre outros apps** e **Acesso de uso**. A segunda autorização permite detectar a saída do navegador e remover os cartões. A opção **Só mapa** permite navegar sem essas permissões.
+5. Toque no cartão **Troca de óleo**. Informe a leitura atual do odômetro, a leitura da última troca, o km previsto da próxima e a antecedência do aviso. Para uma nova troca, use **Registrar nova troca**. Para corrigir a atual, use **Salvar quilometragens**.
+6. **Waze de fundo** abre o navegador com um degradê contínuo por trás dos cartões. **Esconder** recolhe a camada, **Mostrar** restaura os cartões, **Cerato** volta à dashboard e **Sair do modo** encerra a sobreposição. Para iniciar diretamente no navegador, selecione a preferência em **Inicialização**. A retomada ao ligar a ignição depende do firmware e da seleção de tela inicial padrão.
+
+## Dados e integração
+
+O GPS atualiza o odômetro estimado e as distâncias enquanto o serviço recebe posições válidas. A contagem descarta saltos e evita ligar por uma linha os pontos antes e depois de longas lacunas. O histórico SQLite armazena distâncias por viagem e data local. Uma viagem atravessando meia-noite tem sua distância repartida entre os dias. O cartão **Hoje** abre o histórico mensal. O banco fica na área privada do aplicativo. Desinstalar ou limpar os dados apaga os registros.
+
+O cartão de clima usa a API de previsão Open-Meteo, com coordenadas arredondadas e cache local. A temperatura representa o clima da região. A página de clima mostra o horário da última leitura. A consulta de endereço usa o geocodificador disponível no sistema. Para exploração comercial na loja, confira as condições do provedor e configure um plano comercial compatível antes da distribuição. [Open-Meteo](https://open-meteo.com/en/pricing)
+
+O Waze e o Maps desenham a rota e seus próprios limites de velocidade. O launcher mostra a velocidade estimada pelo GPS. O limite da via na referência visual depende de uma fonte de dados licenciada e não é simulado na dashboard.
+
+## Validação no veículo
+
+Com o carro estacionado, confira leitura das capas e comandos do Spotify, autorização de sobreposição, acesso aos controles do mapa e a prioridade da câmera de ré. Teste também a retomada após suspensão/ignição e compare o registro do GPS com o odômetro em um trajeto conhecido. Os atalhos de volume atuam sobre o canal de música do Android. Algumas centrais controlam o amplificador separadamente.
+
+Fontes Barlow Semi Condensed e ícones Lucide acompanham suas licenças em app/src/main/assets.
+

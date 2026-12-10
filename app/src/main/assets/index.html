@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Cerato</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <button data-perm="gps">
+        <i id="gpsDot"></i> <span id="gps">GPS</span></button
+      ><time id="clock">--:--</time><span id="network"></span>
+    </header>
+    <main id="dash" class="dashboard">
+      <section class="player panel">
+        <div class="record">
+          <button
+            id="art"
+            class="cover"
+            data-open="spotify"
+            aria-label="Abrir Spotify"
+          >
+            <i></i><img id="cover" alt="" hidden />
+          </button>
+          <div class="metadata">
+            <small><i class="green"></i> SPOTIFY</small>
+            <h1 id="title">Spotify</h1>
+            <p id="artist">Abrir Spotify</p>
+            <span id="album"></span>
+          </div>
+        </div>
+        <div class="timeline">
+          <progress id="progress" value="0" max="1"></progress>
+          <div>
+            <span id="position">0:00</span><span id="duration">0:00</span>
+          </div>
+        </div>
+        <div class="transport">
+          <button
+            id="shuffle"
+            aria-label="Aleatório"
+            data-icon="shuffle"
+          ></button
+          ><button
+            data-media="prev"
+            aria-label="Anterior"
+            data-icon="skip-back"
+          ></button
+          ><button id="play" aria-label="Reproduzir" data-icon="play"></button
+          ><button
+            data-media="next"
+            aria-label="Próxima"
+            data-icon="skip-forward"
+          ></button
+          ><button id="repeat" aria-label="Repetir" data-icon="repeat"></button>
+        </div>
+      </section>
+      <div class="stack">
+        <button class="vehicle panel" data-page="vehicle">
+          <span
+            ><strong id="car">Cerato 2012</strong
+            ><span id="trim">SX3 · automático · Preto</span
+            ><span id="street"></span></span
+          ><span class="speed"><b id="speed">—</b><small>KM/H</small></span>
+        </button>
+        <div class="metrics">
+          <button class="panel" data-page="oil">
+            <small>TROCA DE ÓLEO</small><b id="oilValue">Cadastrar</b
+            ><progress id="oilBar" max="100" value="0"></progress
+            ><span id="oilDetail">Informar quilometragem</span></button
+          ><button class="panel" data-page="history">
+            <small>HOJE</small><b id="today">0,0 km</b
+            ><span id="trips">0 viagens ›</span></button
+          ><button class="panel" data-page="weather">
+            <small>CLIMA</small><b id="temp">—</b
+            ><span id="range">Aguardando clima</span>
+          </button>
+        </div>
+        <button class="map-banner panel" data-act="navigate">
+          <i class="map-art"></i><i class="map-badge" data-icon="map"></i
+          ><span
+            ><b id="navLabel">Waze de fundo</b
+            ><small>Mapa em tela cheia com estes cartões por cima</small></span
+          ><i class="arrow" data-icon="arrow-right"></i>
+        </button>
+        <div class="shortcuts">
+          <button data-open="waze"><b>W</b>Waze</button
+          ><button data-open="maps"><b>M</b>Maps</button
+          ><button data-open="spotify"><b>S</b>Spotify</button
+          ><button data-open="youtube"><b>Y</b>YT Music</button>
+        </div>
+      </div>
+    </main>
+    <main id="detail" hidden>
+      <div class="detail-heading">
+        <button id="back" aria-label="Voltar" data-icon="arrow-left"></button>
+        <h2 id="heading"></h2>
+      </div>
+      <section id="content"></section>
+    </main>
+    <footer>
+      <nav>
+        <button data-page="dash" aria-label="Início" data-icon="house"></button
+        ><button
+          data-act="navigate"
+          aria-label="Navegação"
+          data-icon="map"
+        ></button
+        ><button
+          data-open="spotify"
+          aria-label="Música"
+          data-icon="music"
+        ></button
+        ><button
+          data-act="apps"
+          aria-label="Aplicativos"
+          data-icon="grid-2x2"
+        ></button
+        ><button
+          data-act="brightness"
+          aria-label="Brilho"
+          data-icon="sun"
+        ></button
+        ><button
+          data-page="settings"
+          aria-label="Configurações"
+          data-icon="settings"
+        ></button>
+      </nav>
+      <div>
+        <button
+          data-volume="-"
+          aria-label="Diminuir volume"
+          data-icon="volume-1"
+        ></button
+        ><span id="volume">—</span
+        ><button
+          data-volume="+"
+          aria-label="Aumentar volume"
+          data-icon="volume-2"
+        ></button>
+      </div>
+    </footer>
+    <script src="app.js"></script>
+  </body>
+</html>

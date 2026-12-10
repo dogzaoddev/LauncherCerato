@@ -1,0 +1,462 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const action = (name, value = "") => window.Cerato?.action(name, String(value));
+const fmt = (n, d = 0) =>
+  Number(n).toLocaleString("pt-BR", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+const time = (n) =>
+  Math.floor(n / 60000) +
+  ":" +
+  String(Math.floor(n / 1000) % 60).padStart(2, "0");
+const date = (d) => d.split("-").reverse().join("/");
+const el = (tag, text, cls) => {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+const packages = {
+  spotify: "com.spotify.music",
+  youtube: "com.google.android.apps.youtube.music",
+  waze: "com.waze",
+  maps: "com.google.android.apps.maps",
+};
+let state = {
+    oil: {},
+    media: {},
+    car: "Cerato 2012",
+    shade: 70,
+    tabSpeed: true,
+    tracking: true,
+  },
+  page = "dash",
+  tab = "Navegação",
+  lastSettings = "",
+  historyData;
+function icon(button, name) {
+  if (button.dataset.drawn === name) return;
+  const img = el("img");
+  img.src = "icons/" + name + ".svg";
+  img.alt = "";
+  button.replaceChildren(img);
+  button.dataset.drawn = name;
+}
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((b) => icon(b, b.dataset.icon));
+function set(id, text) {
+  if ($(id).textContent !== String(text)) $(id).textContent = text;
+}
+function update(s) {
+  state = s;
+  const m = s.media,
+    o = s.oil;
+  set(
+    "clock",
+    new Date().toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  );
+  set("network", (s.bluetooth ? "Bluetooth   ·   " : "") + s.network);
+  set(
+    "gps",
+    s.accuracy != null
+      ? "GPS · " + s.sat + " sat.   " + s.accuracy + " m"
+      : s.gps
+        ? "GPS · aguardando sinal"
+        : "Ativar GPS",
+  );
+  $("gpsDot").style.background = s.accuracy != null ? "#3bd482" : "#888";
+  set("car", s.car);
+  set("street", s.street || "");
+  set("speed", s.speed ?? "—");
+  set("volume", s.volume);
+  set("title", m.title || "Spotify");
+  set(
+    "artist",
+    m.artist || (s.mediaAccess ? "Abrir Spotify" : "Conectar player"),
+  );
+  set("album", m.album || "");
+  $("cover").hidden = !m.cover;
+  if (m.cover && $("cover").getAttribute("src") !== m.cover)
+    $("cover").src = m.cover;
+  const duration = m.duration || 0,
+    pos = Math.min(duration, m.position || 0);
+  $("progress").max = duration || 1;
+  $("progress").value = pos;
+  set("duration", time(duration));
+  set("position", time(pos));
+  icon($("play"), m.playing ? "pause" : "play");
+  $("play").ariaLabel = m.playing ? "Pausar" : "Reproduzir";
+  for (const [id, re] of [
+    ["shuffle", /shuffle|aleat/i],
+    ["repeat", /repeat|repet/i],
+  ]) {
+    const cmd = (m.actions || []).find((a) => re.test(a.id + " " + a.name));
+    $(id).disabled = !cmd;
+    $(id).dataset.media = cmd?.id || "";
+  }
+  set("oilValue", o.id ? o.percent + "%" : "Cadastrar");
+  set(
+    "oilDetail",
+    o.id
+      ? o.remaining <= 0
+        ? "Troca vencida"
+        : "Faltam " + fmt(Math.ceil(o.remaining)) + " km"
+      : "Informar quilometragem",
+  );
+  $("oilBar").value = o.percent || 0;
+  $("oilBar").classList.toggle("due", o.remaining <= o.warn);
+  set("today", fmt(s.today, 1) + " km");
+  set("trips", s.trips + (s.trips === 1 ? " viagem ›" : " viagens ›"));
+  set("temp", s.temp == null ? "—" : s.temp + "°");
+  set(
+    "range",
+    s.temp == null
+      ? "Aguardando clima"
+      : "Máx " + s.high + "° · Mín " + s.low + "°",
+  );
+  set("navLabel", (s.maps ? "Maps" : "Waze") + " de fundo");
+  if (page === "weather") renderWeather();
+  if (page === "settings") {
+    const signature = JSON.stringify([
+      s.maps,
+      s.autoNav,
+      s.tracking,
+      s.tabSpeed,
+      s.overlay,
+      s.usage,
+      s.gps,
+      s.mediaAccess,
+      s.notifications,
+    ]);
+    if (signature !== lastSettings) {
+      lastSettings = signature;
+      renderSettings();
+    }
+  }
+}
+function button(text, fn, primary = false) {
+  const b = el("button", text, "btn" + (primary ? " primary" : ""));
+  b.type = "button";
+  b.onclick = fn;
+  return b;
+}
+function surface() {
+  const box = el("div", null, "surface");
+  $("content").append(box);
+  return box;
+}
+function row(box, label, control) {
+  const r = el("div", null, "row");
+  r.append(el("span", label), control);
+  box.append(r);
+}
+function pref(key, value) {
+  action("pref", JSON.stringify({ key, value }));
+}
+const headings = {
+  oil: "Troca de óleo",
+  history: "Histórico de viagens",
+  weather: "Clima",
+  settings: "Configurações",
+  vehicle: "Veículo",
+};
+function openPage(p) {
+  if (p !== "dash" && !headings[p]) return;
+  page = p;
+  $("dash").hidden = p !== "dash";
+  $("detail").hidden = p === "dash";
+  $("heading").textContent = headings[p] || "";
+  $("content").replaceChildren();
+  document
+    .querySelector("footer [data-page=dash]")
+    .classList.toggle("current", p === "dash");
+  if (p === "oil") oilForm(false);
+  if (p === "history") {
+    historyData = null;
+    action("history");
+  }
+  if (p === "weather") renderWeather();
+  if (p === "vehicle") vehicleForm();
+  if (p === "settings") renderSettings();
+}
+function backPage() {
+  if (page === "dash") return false;
+  openPage("dash");
+  return true;
+}
+function oilForm(isNew) {
+  $("content").replaceChildren();
+  const o = state.oil,
+    box = surface(),
+    form = el("form"),
+    grid = el("div", null, "form-grid");
+  if (o.id && !isNew) {
+    row(
+      box,
+      "Odômetro estimado · " + fmt(state.km, 1) + " km",
+      button("Registrar nova troca", () => oilForm(true), true),
+    );
+  }
+  const rounded = (n) => Math.round((n || 0) * 1000) / 1000;
+  const fields = [
+    ["last", "Km da última troca", isNew ? rounded(state.km) : o.last],
+    [
+      "current",
+      "Km atual do painel",
+      state.km ? rounded(state.km) : o.id ? 0 : null,
+    ],
+    ["next", "Km da próxima troca", isNew ? null : o.next],
+    ["warn", "Avisar quando faltarem (km)", o.warn ?? 500],
+  ];
+  for (const [name, label, val] of fields) {
+    const wrap = el("label", label),
+      input = el("input");
+    input.type = "number";
+    input.step = "any";
+    input.min = "0";
+    input.max = "10000000";
+    input.required = true;
+    input.name = name;
+    if (val != null) input.value = val;
+    wrap.append(input);
+    grid.append(wrap);
+  }
+  form.append(grid);
+  const save = el(
+    "button",
+    isNew ? "Registrar troca" : "Salvar quilometragens",
+    "btn primary",
+  );
+  save.type = "submit";
+  form.append(
+    el("p", "O GPS soma a distância percorrida à leitura informada.", "muted"),
+    save,
+  );
+  box.append(form);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const data = { newChange: isNew };
+    fields.forEach(
+      ([name]) => (data[name] = Number(form.elements.namedItem(name).value)),
+    );
+    action("oil", JSON.stringify(data));
+  };
+  if (o.id) box.append(button("Histórico de trocas", () => action("history")));
+}
+function vehicleForm() {
+  const box = surface(),
+    name = el("input");
+  name.maxLength = 42;
+  name.value = state.car || "Cerato 2012";
+  row(box, "Nome do veículo", name);
+  box.append(
+    button(
+      "Salvar",
+      () => {
+        pref("car", name.value.trim() || "Cerato 2012");
+        openPage("dash");
+      },
+      true,
+    ),
+  );
+  row(
+    box,
+    "Manutenção",
+    button("Troca de óleo", () => openPage("oil")),
+  );
+}
+function table(box, cols, rows) {
+  const t = el("table"),
+    head = el("tr");
+  cols.forEach((k) => head.append(el("th", k)));
+  t.append(head);
+  for (const cells of rows) {
+    const r = el("tr");
+    cells.forEach((v) => r.append(el("td", v)));
+    t.append(r);
+  }
+  box.append(t);
+}
+function showHistory(h) {
+  if (page === "oil") {
+    $("content").replaceChildren();
+    const box = surface();
+    box.append(el("h3", "Trocas registradas"));
+    table(
+      box,
+      ["Data do registro", "Km da troca", "Próxima troca"],
+      h.changes.map((v) => [date(v[0]), fmt(v[1]), fmt(v[2])]),
+    );
+    box.append(button("Voltar ao cadastro", () => oilForm(false)));
+    return;
+  }
+  if (page !== "history") return;
+  historyData = h;
+  renderDays();
+}
+function renderDays(selected) {
+  $("content").replaceChildren();
+  const box = surface(),
+    days = historyData.days;
+  if (!days.length) {
+    box.append(el("p", "Os trajetos registrados pelo GPS aparecerão aqui."));
+    return;
+  }
+  const months = [...new Set(days.map((d) => d[0].slice(0, 7)))],
+    month = selected || months[0],
+    select = el("select");
+  months.forEach((m) =>
+    select.append(new Option(m.slice(5) + "/" + m.slice(0, 4), m)),
+  );
+  select.value = month;
+  select.onchange = () => renderDays(select.value);
+  const visible = days.filter((d) => d[0].startsWith(month));
+  row(
+    box,
+    "Total do mês · " +
+      fmt(
+        visible.reduce((n, d) => n + d[1], 0),
+        1,
+      ) +
+      " km",
+    select,
+  );
+  table(
+    box,
+    ["Dia", "Distância", "Viagens"],
+    visible.map((d) => [date(d[0]), fmt(d[1], 1) + " km", d[2]]),
+  );
+}
+function renderWeather() {
+  $("content").replaceChildren();
+  const box = surface(),
+    s = state;
+  box.append(
+    el("h2", s.temp == null ? "Aguardando temperatura" : s.temp + " °C"),
+  );
+  if (s.temp != null)
+    box.append(
+      el("p", "Máxima " + s.high + "° · Mínima " + s.low + "°"),
+      el(
+        "p",
+        "Última atualização · " +
+          new Date(s.weatherTime).toLocaleString("pt-BR"),
+      ),
+    );
+  else
+    box.append(el("p", "A previsão é consultada com sinal de GPS e internet."));
+  box.append(el("small", "Dados meteorológicos · Open-Meteo"));
+}
+function renderSettings() {
+  $("content").replaceChildren();
+  const tabs = el("div", null, "tabs");
+  for (const name of ["Inicialização", "Navegação", "Música", "Veículo"]) {
+    const b = button(name, () => {
+      tab = name;
+      renderSettings();
+    });
+    b.classList.toggle("selected", tab === name);
+    tabs.append(b);
+  }
+  $("content").append(tabs);
+  const box = surface();
+  function choice(label, key, options) {
+    const s = el("select");
+    options.forEach((opt, i) => s.append(new Option(opt, String(i))));
+    s.value = state[key] ? "1" : "0";
+    s.onchange = () => pref(key, s.value === "1");
+    row(box, label, s);
+  }
+  function permission(label, key, flag) {
+    row(
+      box,
+      label,
+      button(flag ? "Autorizado · ajustar" : "Configurar", () =>
+        action("permission", key),
+      ),
+    );
+  }
+  if (tab === "Inicialização") {
+    choice("Ao abrir o launcher", "autoNav", [
+      "Dashboard",
+      "Navegador com cartões",
+    ]);
+    row(
+      box,
+      "Tela inicial da central",
+      button("Escolher launcher", () => action("permission", "home")),
+    );
+    choice("Registro de viagens pelo GPS", "tracking", ["Desligado", "Ligado"]);
+    permission("Localização precisa", "gps", state.gps);
+    permission("Avisos de manutenção", "notifications", state.notifications);
+  } else if (tab === "Navegação") {
+    choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
+    const range = el("input");
+    range.type = "range";
+    range.min = 0;
+    range.max = 80;
+    range.value = state.shade;
+    range.ariaLabel = "Intensidade do degradê";
+    const preview = el("div", null, "preview");
+    preview.style.setProperty("--shade", state.shade / 100);
+    range.oninput = () =>
+      preview.style.setProperty("--shade", range.value / 100);
+    range.onchange = () => pref("shade", Number(range.value));
+    row(box, "Intensidade do degradê", range);
+    row(box, "Prévia sobre o mapa", preview);
+    choice("Velocidade na aba recolhida", "tabSpeed", ["Ocultar", "Mostrar"]);
+    permission("Exibir sobre o navegador", "overlay", state.overlay);
+    permission("Detectar saída do navegador", "usage", state.usage);
+  } else if (tab === "Música") {
+    permission(
+      "Sessão de mídia do Spotify · acesso às notificações",
+      "media",
+      state.mediaAccess,
+    );
+    row(
+      box,
+      "Spotify na central",
+      button("Abrir Spotify", () => action("open", packages.spotify)),
+    );
+  } else {
+    row(
+      box,
+      "Identificação",
+      button(state.car, () => openPage("vehicle")),
+    );
+    row(
+      box,
+      "Manutenção",
+      button("Troca de óleo", () => openPage("oil")),
+    );
+    row(
+      box,
+      "Quilometragem registrada",
+      button("Consultar histórico", () => openPage("history")),
+    );
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.page) openPage(d.page);
+  else if (d.act) action(d.act);
+  else if (d.media) action("media", d.media);
+  else if (d.open) action("open", packages[d.open]);
+  else if (d.perm) action("permission", d.perm);
+  else if (d.volume) action("volume", d.volume);
+});
+$("play").onclick = () =>
+  state.media.title
+    ? action("media", state.media.playing ? "pause" : "play")
+    : state.mediaAccess
+      ? action("open", packages.spotify)
+      : action("permission", "media");
+$("back").onclick = backPage;
+openPage("dash");
