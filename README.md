@@ -42,3 +42,7 @@ Fontes Barlow Semi Condensed e ícones Lucide acompanham suas licenças em app/s
 Na central, abra **Configurações → Inicialização → Verificar atualizações**. O app consulta a versão publicada na branch updates, baixa o pacote quando há uma versão mais recente e confere o identificador, a versão e a assinatura. O instalador do Android pede confirmação. Na primeira vez, o Android pode pedir autorização para instalar pela fonte Cerato.
 
 Para publicar uma atualização, aumente o versionCode, compile com a mesma chave usada nas instalações que serão atualizadas e publique o arquivo LauncherCerato-<versionCode>.apk e o latest.json na branch updates no mesmo commit. O manifesto usa versionCode, versionName e size (em bytes). Mantenha os nomes dos APKs existentes imutáveis. O artefato de teste é assinado com a chave usada no primeiro APK fornecido pela nuvem. Preserve essa chave fora do GitHub. Se um APK veio de outra compilação com uma chave diferente, o Android exige um pacote assinado com aquela chave para preservar os dados.
+
+## Som na central
+
+Os avisos de manutenção, viagem e navegação do Cerato usam canais silenciosos. Em **Configurações → Música**, há atalhos para o som da central e as notificações do navegador selecionado. Para manter as instruções faladas do Waze, ajuste a voz dentro do Waze. O Android, o Spotify e o firmware decidem se um som de outro app reduz o volume da música ou interrompe a reprodução.

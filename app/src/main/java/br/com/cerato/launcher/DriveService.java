@@ -21,10 +21,16 @@ public class DriveService extends Service implements LocationListener {
         == PackageManager.PERMISSION_GRANTED;
   }
 
-  static Notification notice(
-      Context c, String channel, String label, String message, int importance) {
-    NotificationManager nm = c.getSystemService(NotificationManager.class);
-    nm.createNotificationChannel(new NotificationChannel(channel, label, importance));
+  static void createSilentChannel(Context context, String id, String label) {
+    NotificationChannel channel =
+        new NotificationChannel(id, label, NotificationManager.IMPORTANCE_LOW);
+    channel.setSound(null, null);
+    channel.enableVibration(false);
+    context.getSystemService(NotificationManager.class).createNotificationChannel(channel);
+  }
+
+  private static Notification notice(Context c, String channel, String label, String message) {
+    createSilentChannel(c, channel, label);
     PendingIntent open =
         PendingIntent.getActivity(
             c,
@@ -46,13 +52,7 @@ public class DriveService extends Service implements LocationListener {
       return START_NOT_STICKY;
     }
     startForeground(
-        10,
-        notice(
-            this,
-            "trip",
-            "Viagem Cerato",
-            "GPS ativo · registrando distância",
-            NotificationManager.IMPORTANCE_LOW));
+        10, notice(this, "trip_silent", "Viagem Cerato", "GPS ativo · registrando distância"));
     signalHandler.removeCallbacks(signalCheck);
     signalHandler.post(signalCheck);
     if (manager == null) {
@@ -112,9 +112,7 @@ public class DriveService extends Service implements LocationListener {
       if (level <= oil.getInt("alerted") || !nm.areNotificationsEnabled()) return;
       String msg =
           level == 2 ? "Troca de óleo vencida" : "Faltam " + Math.round(left) + " km para a troca";
-      nm.notify(
-          OIL_ALERT_ID,
-          notice(c, "oil", "Troca de óleo", msg, NotificationManager.IMPORTANCE_DEFAULT));
+      nm.notify(OIL_ALERT_ID, notice(c, "oil_silent", "Troca de óleo", msg));
       garage
           .getWritableDatabase()
           .execSQL("UPDATE oil SET alerted=? WHERE id=?", new Object[] {level, oil.getLong("id")});

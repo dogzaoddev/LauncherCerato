@@ -433,6 +433,19 @@ function renderSettings() {
       "media",
       state.mediaAccess,
     );
+    row(box, "Alertas do Cerato", el("span", "Silenciosos", "muted"));
+    row(
+      box,
+      "Sons e volume da central",
+      button("Abrir ajustes de som", () => action("permission", "sound")),
+    );
+    row(
+      box,
+      "Notificações do " + (state.maps ? "Maps" : "Waze"),
+      button("Ajustar notificações", () =>
+        action("permission", "navigationNotifications"),
+      ),
+    );
     row(
       box,
       "Spotify na central",

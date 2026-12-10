@@ -374,6 +374,19 @@ public class MainActivity extends Activity {
       case "home":
         startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
         break;
+      case "sound":
+        startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
+        break;
+      case "navigationNotifications":
+        String navigator = gpsApp();
+        if (getPackageManager().getLaunchIntentForPackage(navigator) == null) {
+          toast("O navegador selecionado não está instalado.");
+          break;
+        }
+        startActivity(
+            new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, navigator));
+        break;
       case "notifications":
         if (Build.VERSION.SDK_INT >= 33
             && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)

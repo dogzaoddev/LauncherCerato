@@ -51,12 +51,11 @@ public class MapOverlay extends Service {
   public int onStartCommand(Intent i, int flags, int id) {
     PendingIntent dashboard =
         PendingIntent.getActivity(this, 0, dashboardIntent(), PendingIntent.FLAG_IMMUTABLE);
-    NotificationManager notifications = getSystemService(NotificationManager.class);
-    notifications.createNotificationChannel(
-        new NotificationChannel("map", "Painel de navegação", NotificationManager.IMPORTANCE_LOW));
+    String channel = "map_silent";
+    DriveService.createSilentChannel(this, channel, "Painel de navegação");
     startForeground(
         11,
-        new Notification.Builder(this, "map")
+        new Notification.Builder(this, channel)
             .setSmallIcon(R.drawable.cerato)
             .setContentTitle("Painel de navegação ativo")
             .addAction(new Notification.Action.Builder(null, "Sair do modo", dashboard).build())
