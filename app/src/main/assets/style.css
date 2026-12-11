@@ -566,7 +566,11 @@ input[type="checkbox"] {
   height: 2.6em;
   border-radius: 0.45em;
   background:
-    linear-gradient(90deg, rgba(5, 6, 9, var(--shade, 0.7)), transparent),
+    linear-gradient(
+      var(--shade-angle, 90deg),
+      rgba(5, 6, 9, var(--shade, 0.7)),
+      transparent
+    ),
     repeating-linear-gradient(80deg, #d1cec2 0 18px, #fff 19px 22px);
 }
 table {

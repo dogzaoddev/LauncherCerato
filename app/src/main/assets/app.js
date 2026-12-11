@@ -555,6 +555,7 @@ function renderSettings() {
     range.ariaLabel = "Intensidade do degradê";
     const preview = el("div", null, "preview");
     preview.style.setProperty("--shade", state.shade / 100);
+    preview.style.setProperty("--shade-angle", state.maps ? "270deg" : "90deg");
     range.oninput = () =>
       preview.style.setProperty("--shade", range.value / 100);
     range.onchange = () => pref("shade", Number(range.value));

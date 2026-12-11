@@ -199,12 +199,15 @@ public class MapOverlay extends Service {
     height = m.heightPixels;
     gap = Math.max(8, width / 80);
     col = width * 26 / 100;
+    boolean onRight = MAPS.equals(target);
+    int cardX = onRight ? width - col - gap : gap;
     speed = label("", hidden ? 21 : 38);
     if (hidden) {
       LinearLayout tab = card(true);
       weighted(tab, speed);
       weighted(tab, label("◉\nMostrar", 16));
-      add(tab, Math.max(66, width / 17), height / 5, 0, height * 2 / 5, true, 1);
+      int tabWidth = Math.max(66, width / 17);
+      add(tab, tabWidth, height / 5, onRight ? width - tabWidth : 0, height * 2 / 5, true, 1);
       tab.setOnClickListener(
           v -> {
             hidden = false;
@@ -216,7 +219,9 @@ public class MapOverlay extends Service {
     View shade = new View(this);
     shade.setBackground(
         new GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
+            onRight
+                ? GradientDrawable.Orientation.RIGHT_LEFT
+                : GradientDrawable.Orientation.LEFT_RIGHT,
             new int[] {0xff08090c, 0xe008090c, 0x0008090c}));
     float opacity = Conditions.prefs(this).getInt("shade", 70) / 100f;
     if (Build.VERSION.SDK_INT >= 31)
@@ -225,12 +230,13 @@ public class MapOverlay extends Service {
               opacity,
               getSystemService(android.hardware.input.InputManager.class)
                   .getMaximumObscuringOpacityForTouch());
-    add(shade, width * 66 / 100, height, 0, 0, false, opacity);
+    int shadeWidth = width * 66 / 100;
+    add(shade, shadeWidth, height, onRight ? width - shadeWidth : 0, 0, false, opacity);
     LinearLayout top = card(false);
     weighted(top, speed);
     street = label("", 15);
     weighted(top, street);
-    add(top, col, height * 14 / 100, gap, gap, true, 1);
+    add(top, col, height * 14 / 100, cardX, gap, true, 1);
     LinearLayout player = card(true);
     GradientDrawable tint =
         new GradientDrawable(
@@ -286,11 +292,11 @@ public class MapOverlay extends Service {
                       : action));
     }
     player.addView(controls, new LinearLayout.LayoutParams(-1, 0, 1));
-    add(player, col, height * 39 / 100, gap, height * 18 / 100, true, 1);
+    add(player, col, height * 39 / 100, cardX, height * 18 / 100, true, 1);
     oil = label("", 18);
     today = label("", 18);
     climate = label("", 18);
-    int chip = (col - gap) / 3, x = gap;
+    int chip = (col - gap) / 3, x = cardX;
     for (TextView t : new TextView[] {oil, today, climate}) {
       t.setBackground(bg(0xef111218));
       add(t, chip, height / 10, x, height * 60 / 100, true, 1);
@@ -298,7 +304,7 @@ public class MapOverlay extends Service {
     }
     TextView hide = label("◉    Esconder (só mapa)", 18);
     hide.setBackground(bg(0xf5111217));
-    add(hide, col, height / 13, gap, height * 72 / 100, true, 1);
+    add(hide, col, height / 13, cardX, height * 72 / 100, true, 1);
     hide.setOnClickListener(
         v -> {
           hidden = true;
@@ -309,7 +315,7 @@ public class MapOverlay extends Service {
     TextView home = label("⌂   Cerato", 17), exit = label("×   Sair do modo", 17);
     weighted(footer, home);
     weighted(footer, exit);
-    add(footer, col, height / 12, gap, height - height / 12 - gap, true, 1);
+    add(footer, col, height / 12, cardX, height - height / 12 - gap, true, 1);
     exit.setOnClickListener(v -> returnToDashboard());
     home.setOnClickListener(v -> returnToDashboard());
   }
