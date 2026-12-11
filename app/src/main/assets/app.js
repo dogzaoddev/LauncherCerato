@@ -31,6 +31,7 @@ let state = {
     shade: 70,
     tabSpeed: true,
     tracking: true,
+    maps: true,
   },
   page = "dash",
   tab = "Navegação",
@@ -516,6 +517,11 @@ function renderSettings() {
     permission("Avisos de manutenção", "notifications", state.notifications);
   } else if (tab === "Navegação") {
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
+    row(
+      box,
+      "Mapas offline",
+      button("Como baixar", () => action("offlineMaps")),
+    );
     row(
       box,
       "Outros endereços",

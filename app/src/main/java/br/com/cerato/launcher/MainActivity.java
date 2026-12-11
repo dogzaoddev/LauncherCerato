@@ -39,6 +39,9 @@ public class MainActivity extends Activity {
   public void onCreate(Bundle state) {
     super.onCreate(state);
     prefs = Conditions.prefs(this);
+    if (!prefs.getBoolean("mapsDefaultApplied", false)) {
+      prefs.edit().putBoolean("maps", true).putBoolean("mapsDefaultApplied", true).apply();
+    }
     addresses = new SavedAddresses(prefs);
     autoNav =
         state == null
@@ -151,7 +154,7 @@ public class MainActivity extends Activity {
   }
 
   String gpsApp() {
-    return prefs.getBoolean("maps", false) ? MapOverlay.MAPS : MapOverlay.WAZE;
+    return prefs.getBoolean("maps", true) ? MapOverlay.MAPS : MapOverlay.WAZE;
   }
 
   void launch(String pkg) {
@@ -213,7 +216,7 @@ public class MainActivity extends Activity {
           s.put("street", prefs.getString("street", ""));
       }
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
-        s.put(key, prefs.getBoolean(key, key.equals("tabSpeed") || key.equals("tracking")));
+        s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
       for (String key : new String[] {"temp", "high", "low"})
         if (prefs.contains(key)) s.put(key, prefs.getInt(key, 0));
       s.put("weatherTime", prefs.getLong("weatherTime", 0))
@@ -288,6 +291,16 @@ public class MainActivity extends Activity {
         editor.apply();
         toast("Destinos salvos");
         web.evaluateJavascript("openPage('dash')", null);
+        break;
+      case "offlineMaps":
+        new AlertDialog.Builder(this)
+            .setTitle("Mapas offline")
+            .setMessage(
+                "No Google Maps, toque na foto do perfil, em Mapas offline e em Selecionar seu"
+                    + " próprio mapa. Com internet, baixe uma área que cubra todo o trajeto.")
+            .setPositiveButton("Abrir Google Maps", (dialog, which) -> launch(MapOverlay.MAPS))
+            .setNegativeButton("Voltar", null)
+            .show();
         break;
       case "routeFavorite":
         if (!FAVORITES.contains(value)) break;

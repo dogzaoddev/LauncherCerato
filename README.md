@@ -20,7 +20,7 @@ O fluxo Android no GitHub Actions também gera o artefato LauncherCerato-debug. 
 3. Em **Música**, permita o acesso às notificações e inicie uma faixa no Spotify. O Cerato consulta a sessão de mídia do Spotify para exibir título, artista, capa disponível e controles. Aleatório e repetir dependem das ações oferecidas pelo player.
 4. Em **Navegação**, escolha o navegador e conceda **Exibir sobre outros apps**. O **Acesso de uso** é opcional e permite fechar os cartões automaticamente quando o Android informa a saída do navegador. Se a central não fornece esses eventos, use **Sair do modo** no painel ou na notificação. A opção **Só mapa** abre o navegador sem cartões.
 5. Toque no cartão **Troca de óleo**. Informe a leitura atual do odômetro, a leitura da última troca, o km previsto da próxima e a antecedência do aviso. Para uma nova troca, use **Registrar nova troca**. Para corrigir a atual, use **Salvar quilometragens**.
-6. O atalho **Waze** ou o botão **Waze de fundo** abre o navegador com um degradê contínuo por trás dos cartões. **Esconder** recolhe a camada, **Mostrar** restaura os cartões, **Cerato** e **Sair do modo** fecham a sobreposição e voltam à dashboard. Para iniciar diretamente no navegador, selecione a preferência em **Inicialização**. A retomada ao ligar a ignição depende do firmware e da seleção de tela inicial padrão.
+6. O atalho **Maps** ou o botão principal de navegação abre o navegador com um degradê contínuo por trás dos cartões. **Esconder** recolhe a camada, **Mostrar** restaura os cartões, **Cerato** e **Sair do modo** fecham a sobreposição e voltam à dashboard. Para iniciar diretamente no navegador, selecione a preferência em **Inicialização**. A retomada ao ligar a ignição depende do firmware e da seleção de tela inicial padrão.
 
 ## Dados e integração
 
@@ -52,3 +52,7 @@ Os avisos de manutenção, viagem e navegação do Cerato usam canais silencioso
 Casa, Trabalho e Outros endereços ficam entre o botão de navegação e os atalhos da dashboard. Toque em um destino vazio para cadastrá-lo. Use **Configurações → Navegação → Editar endereços** para alterar ou remover um endereço. Os endereços ficam na central. Ao tocar num destino cadastrado, o Cerato envia o endereço ao Waze ou Google Maps selecionado nas configurações.
 
 Em **Outros endereços**, use **Adicionar endereço** para salvar locais com nome e endereço. Toque no nome para abrir uma rota ou em **Editar** para alterar ou remover o local. Um endereço já salvo como Oficina aparece nessa lista.
+
+## Google Maps offline
+
+O Google Maps é selecionado na primeira abertura da versão 1.2.2. Você pode escolher o Waze novamente em **Configurações → Navegação**. Para baixar um mapa, vá em **Configurações → Navegação → Mapas offline → Como baixar** e siga as instruções no Google Maps. Baixe com internet uma área que cubra todo o percurso. A navegação de carro na área baixada funciona offline. Trânsito em tempo real e rotas alternativas dependem de internet. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
