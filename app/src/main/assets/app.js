@@ -62,6 +62,28 @@ function icon(button, name) {
 document
   .querySelectorAll("[data-icon]")
   .forEach((b) => icon(b, b.dataset.icon));
+function setShortcutIcons(icons) {
+  document.querySelectorAll(".shortcuts button").forEach((control) => {
+    const source = icons[control.dataset.open];
+    const img = control.querySelector("img");
+    const fallback = control.querySelector("b");
+    if (!source) {
+      img.removeAttribute("src");
+      img.hidden = true;
+      fallback.hidden = false;
+      return;
+    }
+    img.onload = () => {
+      img.hidden = false;
+      fallback.hidden = true;
+    };
+    img.onerror = () => {
+      img.hidden = true;
+      fallback.hidden = false;
+    };
+    if (img.getAttribute("src") !== source) img.src = source;
+  });
+}
 function set(id, text) {
   if ($(id).textContent !== String(text)) $(id).textContent = text;
 }

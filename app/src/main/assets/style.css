@@ -141,8 +141,6 @@ header i,
 .record {
   display: flex;
   align-items: center;
-  grid-gap: 2vw;
-  gap: 2vw;
   min-width: 0;
 }
 .cover {
@@ -203,6 +201,7 @@ header i,
 }
 .metadata {
   min-width: 0;
+  margin-left: 2.6vw;
   align-self: end;
 }
 .metadata small,
@@ -357,13 +356,11 @@ progress::-webkit-progress-value {
 }
 .map-banner {
   display: flex;
-  grid-gap: 1.25vw;
-  gap: 1.25vw;
   align-items: center;
   text-align: left;
   position: relative;
   overflow: hidden;
-  padding: 0 2vw;
+  padding: 0 2vw 0 2.4vw;
   z-index: 0;
 }
 .map-art {
@@ -399,7 +396,12 @@ progress::-webkit-progress-value {
   border-radius: 26%;
   background: var(--red);
 }
+.map-badge {
+  flex-shrink: 0;
+  margin-right: 1.45vw;
+}
 .arrow {
+  flex-shrink: 0;
   margin-left: auto;
   background: white;
   width: 6vh;
@@ -443,21 +445,38 @@ progress::-webkit-progress-value {
   grid-template-columns: repeat(4, 1fr);
 }
 .shortcuts button {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  grid-gap: 1vh;
-  gap: 1vh;
+  display: block;
+  text-align: center;
+  padding: 0.6vh 0.2em;
+  min-width: 0;
+}
+.shortcut-icon {
+  display: block;
+  width: 7vh;
+  height: 7vh;
+  margin: 0 auto;
+}
+.shortcut-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .shortcuts b {
-  display: grid;
+  display: flex;
   align-items: center;
-  justify-items: center;
-  width: 6vh;
-  height: 6vh;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
   border-radius: 26%;
   background: #386fad;
   font-size: 1.5rem;
+}
+.shortcut-label {
+  display: block;
+  margin-top: 1.4vh;
+  font-size: 0.9rem;
+  line-height: 1.1;
 }
 .shortcuts button:nth-child(2) b {
   background: #40516c;

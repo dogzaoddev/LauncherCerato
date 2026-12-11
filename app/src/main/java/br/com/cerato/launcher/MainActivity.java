@@ -5,22 +5,31 @@ import android.app.*;
 import android.app.role.RoleManager;
 import android.content.*;
 import android.content.pm.*;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.*;
 import android.os.*;
 import android.provider.Settings;
+import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import androidx.webkit.WebViewAssetLoader;
+import java.io.ByteArrayOutputStream;
 import java.time.*;
 import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
   private static final List<String> FAVORITES = Arrays.asList("home", "work");
+
+  private static final String[] YOUTUBE_PACKAGES = {
+    "com.google.android.youtube", "com.google.android.youtube.tv"
+  };
   private WebView web;
   private final Updates updates = new Updates(this);
   private SharedPreferences prefs;
@@ -110,6 +119,7 @@ public class MainActivity extends Activity {
   public void onResume() {
     super.onResume();
     active = true;
+    sendShortcutIcons();
     stopService(new Intent(this, MapOverlay.class));
     startTracking();
     DriveService.checkOil(this);
@@ -297,6 +307,7 @@ public class MainActivity extends Activity {
         if (web == null) return;
         loaded = true;
         handler.removeCallbacks(checkDashboard);
+        sendShortcutIcons();
         break;
       case "navigate":
         navigate(gpsApp());
@@ -480,9 +491,42 @@ public class MainActivity extends Activity {
     }
   }
 
+  private void sendShortcutIcons() {
+    if (!loaded || !active || web == null) return;
+    JSONObject icons = new JSONObject();
+    try {
+      icons.put("waze", shortcutIcon(MapOverlay.WAZE));
+      icons.put("maps", shortcutIcon(MapOverlay.MAPS));
+      icons.put("spotify", shortcutIcon(MediaAccess.SPOTIFY));
+      for (String pkg : YOUTUBE_PACKAGES) {
+        String icon = shortcutIcon(pkg);
+        if (icon == null) continue;
+        icons.put("youtube", icon);
+        break;
+      }
+      web.evaluateJavascript("window.setShortcutIcons(" + icons + ")", null);
+    } catch (JSONException e) {
+      android.util.Log.w("Cerato", "Não foi possível enviar os ícones dos atalhos", e);
+    }
+  }
+
+  private String shortcutIcon(String pkg) {
+    try {
+      Drawable icon = getPackageManager().getApplicationIcon(pkg);
+      Bitmap bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+      icon.setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
+      icon.draw(new Canvas(bitmap));
+      ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+      bitmap.compress(Bitmap.CompressFormat.PNG, 100, encoded);
+      return "data:image/png;base64,"
+          + Base64.encodeToString(encoded.toByteArray(), Base64.NO_WRAP);
+    } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+      return null;
+    }
+  }
+
   private void openYouTube() {
-    String[] variants = {"com.google.android.youtube", "com.google.android.youtube.tv"};
-    for (String pkg : variants) {
+    for (String pkg : YOUTUBE_PACKAGES) {
       Intent app = getPackageManager().getLaunchIntentForPackage(pkg);
       if (app == null) app = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
       if (app != null) {
