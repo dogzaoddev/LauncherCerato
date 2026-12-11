@@ -667,3 +667,76 @@ select {
     aspect-ratio: 1;
   }
 }
+
+/* Feedback stays on the tapped control; navigation starts immediately. */
+.shortcuts button,
+.favorites button,
+.map-banner,
+.transport button {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+.shortcuts button:active,
+.favorites button:active,
+.map-banner:active,
+.transport button:active {
+  transform: scale(var(--press-scale, 0.975));
+}
+.track-enter {
+  animation: cerato-fade 190ms ease-out;
+}
+.icon-enter {
+  animation: cerato-fade 120ms ease-out;
+}
+.page-enter {
+  animation: cerato-panel-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes cerato-fade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cerato-panel-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.reduce-motion {
+  --press-scale: 1;
+}
+.reduce-motion .track-enter,
+.reduce-motion .icon-enter,
+.reduce-motion .page-enter {
+  animation: none;
+}
+.reduce-motion .shortcuts button,
+.reduce-motion .favorites button,
+.reduce-motion .map-banner,
+.reduce-motion .transport button {
+  transition: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press-scale: 1;
+  }
+  .track-enter,
+  .icon-enter,
+  .page-enter {
+    animation: none;
+  }
+  .shortcuts button,
+  .favorites button,
+  .map-banner,
+  .transport button {
+    transition: none;
+    transform: none;
+  }
+}

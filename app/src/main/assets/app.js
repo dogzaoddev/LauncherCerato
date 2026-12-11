@@ -47,7 +47,8 @@ let state = {
   page = "dash",
   tab = "Navegação",
   lastSettings = "",
-  historyData;
+  historyData,
+  previousTrack = "";
 function icon(button, name) {
   if (button.dataset.drawn === name) return;
   const img = el("img");
@@ -87,8 +88,19 @@ function setShortcutIcons(icons) {
 function set(id, text) {
   if ($(id).textContent !== String(text)) $(id).textContent = text;
 }
+function replayMotion(node, className) {
+  if (document.documentElement.classList.contains("reduce-motion")) return;
+  node.classList.remove(className);
+  void node.offsetWidth;
+  node.classList.add(className);
+}
+
 function update(s) {
   state = s;
+  document.documentElement.classList.toggle(
+    "reduce-motion",
+    Boolean(s.reducedMotion || s.systemReducedMotion),
+  );
   $("chooseHome").hidden = Boolean(s.homeDefault);
   document.querySelectorAll("[data-favorite]").forEach((button) => {
     const key = button.dataset.favorite;
@@ -128,7 +140,16 @@ function update(s) {
   $("progress").value = pos;
   set("duration", time(duration));
   set("position", time(pos));
-  icon($("play"), m.playing ? "pause" : "play");
+  const track = m.title ? JSON.stringify([m.title, m.artist, m.album]) : "";
+  if (page === "dash" && track && previousTrack && track !== previousTrack)
+    replayMotion(document.querySelector(".record"), "track-enter");
+  previousTrack = track;
+  const play = $("play");
+  const playIcon = m.playing ? "pause" : "play";
+  const playChanged = play.dataset.drawn !== playIcon;
+  icon(play, playIcon);
+  if (page === "dash" && playChanged)
+    replayMotion(play.querySelector("img"), "icon-enter");
   $("play").ariaLabel = m.playing ? "Pausar" : "Reproduzir";
   for (const [id, re] of [
     ["shuffle", /shuffle|aleat/i],
@@ -180,6 +201,7 @@ function update(s) {
       s.mediaAccess,
       s.notifications,
       s.homeDefault,
+      s.reducedMotion,
     ]);
     if (signature !== lastSettings) {
       lastSettings = signature;
@@ -237,6 +259,7 @@ function openPage(p) {
   if (p === "settings") renderSettings();
   if (p === "favorites") favoritesForm();
   if (p === "addresses") renderAddresses();
+  if (p !== "dash") replayMotion($("detail"), "page-enter");
 }
 function backPage() {
   if (page === "dash") return false;
@@ -541,6 +564,7 @@ function renderSettings() {
       button("Verificar atualizações", () => action("updates")),
     );
 
+    choice("Movimento", "reducedMotion", ["Padrão", "Reduzido"]);
     choice("Ao abrir o launcher", "autoNav", [
       "Dashboard",
       state.maps ? "Maps com cartões" : "Waze com cartões",

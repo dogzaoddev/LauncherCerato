@@ -1,6 +1,7 @@
 package br.com.cerato.launcher;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.app.*;
 import android.app.role.RoleManager;
 import android.content.*;
@@ -250,6 +251,8 @@ public class MainActivity extends Activity {
           .put("shade", prefs.getInt("shade", 70))
           .put("car", prefs.getString("car", "Cerato 2012"));
       s.put("homeDefault", isDefaultHome());
+      s.put("reducedMotion", prefs.getBoolean("reducedMotion", false));
+      s.put("systemReducedMotion", !ValueAnimator.areAnimatorsEnabled());
       s.put("overlay", Settings.canDrawOverlays(this))
           .put("usage", MapOverlay.usageAllowed(this))
           .put("gps", DriveService.allowed(this))
@@ -376,6 +379,7 @@ public class MainActivity extends Activity {
                   "autoNav",
                   "tabSpeed",
                   "tracking",
+                  "reducedMotion",
                   MapOverlay.MAPS_RIGHT,
                   MapOverlay.WAZE_RIGHT)
               .contains(key)) {

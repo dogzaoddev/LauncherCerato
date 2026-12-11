@@ -1,5 +1,6 @@
 package br.com.cerato.launcher;
 
+import android.animation.*;
 import android.app.*;
 import android.app.usage.*;
 import android.content.*;
@@ -8,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
+import android.view.animation.PathInterpolator;
 import android.widget.*;
 import java.time.*;
 import java.util.*;
@@ -17,7 +19,10 @@ public class MapOverlay extends Service {
   static final String MAPS = "com.google.android.apps.maps", WAZE = "com.waze";
   static final String MAPS_RIGHT = "mapsOverlayRight", WAZE_RIGHT = "wazeOverlayRight";
   private final Handler handler = new Handler(Looper.getMainLooper());
+  private static final int PANEL_MOTION_MS = 190;
   private WindowManager windows;
+  private AnimatorSet panelMotion;
+  private View shadeLayer;
   private final List<View> layers = new ArrayList<>();
   private TextView speed, oil, today, climate, title, artist, pause, street;
   private ImageView art;
@@ -215,15 +220,11 @@ public class MapOverlay extends Service {
       weighted(tab, label("◉\nMostrar", 16));
       int tabWidth = Math.max(66, width / 17);
       add(tab, tabWidth, height / 5, onRight ? width - tabWidth : 0, height * 2 / 5, true, 1);
-      tab.setOnClickListener(
-          v -> {
-            hidden = false;
-            layout();
-            refresh();
-          });
+      tab.setOnClickListener(v -> changePanel(false));
       return;
     }
     View shade = new View(this);
+    shadeLayer = shade;
     shade.setBackground(
         new GradientDrawable(
             onRight
@@ -312,12 +313,7 @@ public class MapOverlay extends Service {
     TextView hide = label("◉    Esconder (só mapa)", 18);
     hide.setBackground(bg(0xf5111217));
     add(hide, col, height / 13, cardX, height * 72 / 100, true, 1);
-    hide.setOnClickListener(
-        v -> {
-          hidden = true;
-          layout();
-          refresh();
-        });
+    hide.setOnClickListener(v -> changePanel(true));
     LinearLayout footer = card(false);
     TextView home = label("⌂   Cerato", 17), exit = label("×   Sair do modo", 17);
     weighted(footer, home);
@@ -325,6 +321,67 @@ public class MapOverlay extends Service {
     add(footer, col, height / 12, cardX, height - height / 12 - gap, true, 1);
     exit.setOnClickListener(v -> returnToDashboard());
     home.setOnClickListener(v -> returnToDashboard());
+  }
+
+  private void changePanel(boolean collapse) {
+    if (panelMotion != null || hidden == collapse) return;
+    boolean animate =
+        ValueAnimator.areAnimatorsEnabled()
+            && !Conditions.prefs(this).getBoolean("reducedMotion", false);
+    if (animate && collapse) {
+      animatePanel(false, () -> displayPanel(true, true));
+    } else {
+      displayPanel(collapse, animate);
+    }
+  }
+
+  private void displayPanel(boolean collapse, boolean animate) {
+    hidden = collapse;
+    try {
+      layout();
+      refresh();
+      if (animate) animatePanel(true, null);
+    } catch (WindowManager.BadTokenException
+        | WindowManager.InvalidDisplayException
+        | SecurityException error) {
+      android.util.Log.w("CeratoOverlay", "Não foi possível atualizar os cartões", error);
+      stopSelf();
+    }
+  }
+
+  private void animatePanel(boolean entering, Runnable finished) {
+    boolean right = panelOnRight(Conditions.prefs(this), target);
+    float offset = (right ? 1 : -1) * col * 0.18f;
+    List<Animator> animations = new ArrayList<>();
+    for (View layer : layers) {
+      // Animate the drawing inside each existing window so the map outside the cards stays
+      // touchable.
+      if (!hidden && layer != shadeLayer) {
+        animations.add(
+            ObjectAnimator.ofFloat(
+                layer, View.TRANSLATION_X, entering ? offset : 0f, entering ? 0f : offset));
+      }
+      if (entering) layer.setAlpha(0f);
+      animations.add(ObjectAnimator.ofFloat(layer, View.ALPHA, entering ? 1f : 0f));
+    }
+    AnimatorSet motion = new AnimatorSet();
+    panelMotion = motion;
+    motion.playTogether(animations);
+    motion.setDuration(hidden ? 95 : PANEL_MOTION_MS);
+    motion.setInterpolator(
+        entering
+            ? new PathInterpolator(.2f, 0f, 0f, 1f)
+            : new PathInterpolator(.3f, 0f, .8f, .15f));
+    motion.addListener(
+        new AnimatorListenerAdapter() {
+          @Override
+          public void onAnimationEnd(Animator animation) {
+            if (panelMotion != motion) return;
+            panelMotion = null;
+            if (finished != null) finished.run();
+          }
+        });
+    motion.start();
   }
 
   private Intent dashboardIntent() {
@@ -384,6 +441,12 @@ public class MapOverlay extends Service {
   }
 
   private void clear() {
+    if (panelMotion != null) {
+      AnimatorSet motion = panelMotion;
+      panelMotion = null;
+      motion.cancel();
+    }
+    shadeLayer = null;
     for (View v : layers) windows.removeViewImmediate(v);
     layers.clear();
     lastCover = "";

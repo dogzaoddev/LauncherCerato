@@ -60,3 +60,7 @@ O Google Maps é selecionado na primeira abertura da versão 1.2.2. Você pode e
 ## Tela inicial da central
 
 Na dashboard, toque em **Usar como tela inicial** e confirme **Cerato** no seletor do Android. O mesmo ajuste fica em **Configurações → Inicialização**. Se o firmware da central oferecer seu próprio seletor, procure **Aplicativos padrão → Tela inicial**. O botão Home da central deve voltar ao launcher selecionado. O atalho **YouTube** abre a versão normal ou para TV instalada. Na ausência das duas, abre o site em um navegador disponível.
+
+## Movimento da interface
+
+A dashboard dá retorno visual ao toque e anima trocas de faixa e a entrada das telas internas. No navegador, **Esconder** e **Mostrar** deslocam os cartões na direção da borda escolhida e dissolvem o degradê. Em **Configurações → Inicialização → Movimento**, escolha **Reduzido** para usar as transições instantâneas. O app também respeita a desativação de animações do Android.
