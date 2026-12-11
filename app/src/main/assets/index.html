@@ -12,7 +12,8 @@
   </head>
   <body>
     <header>
-      <span></span> <time id="clock">--:--</time><span id="network"></span>
+      <button id="chooseHome" data-perm="home">Usar como tela inicial</button>
+      <time id="clock">--:--</time><span id="network"></span>
     </header>
     <main id="dash" class="dashboard">
       <section class="player panel">
@@ -101,7 +102,7 @@
           <button data-open="waze"><b>W</b>Waze</button
           ><button data-open="maps"><b>M</b>Maps</button
           ><button data-open="spotify"><b>S</b>Spotify</button
-          ><button data-open="youtube"><b>Y</b>YT Music</button>
+          ><button data-open="youtube"><b>Y</b>YouTube</button>
         </div>
       </div>
     </main>
@@ -139,7 +140,9 @@
           data-page="settings"
           aria-label="Configurações"
           data-icon="settings"
-        ></button>
+        >
+          <span class="settings-label">Configurações</span>
+        </button>
       </nav>
       <div>
         <button

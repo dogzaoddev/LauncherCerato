@@ -1,6 +1,15 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const action = (name, value = "") => window.Cerato?.action(name, String(value));
+const action = (name, value = "") => {
+  if (window.Cerato) window.Cerato.action(name, String(value));
+};
+function formValues(form) {
+  const values = {};
+  Array.from(form.elements).forEach((field) => {
+    if (field.name) values[field.name] = field.value;
+  });
+  return values;
+}
 const fmt = (n, d = 0) =>
   Number(n).toLocaleString("pt-BR", {
     minimumFractionDigits: d,
@@ -19,7 +28,7 @@ const el = (tag, text, cls) => {
 };
 const packages = {
   spotify: "com.spotify.music",
-  youtube: "com.google.android.apps.youtube.music",
+  youtube: "com.google.android.youtube",
   waze: "com.waze",
   maps: "com.google.android.apps.maps",
 };
@@ -40,9 +49,12 @@ let state = {
 function icon(button, name) {
   if (button.dataset.drawn === name) return;
   const img = el("img");
-  img.src = "icons/" + name + ".svg";
+  img.src = "icons/" + name + ".png";
   img.alt = "";
-  button.replaceChildren(img);
+  const label = button.querySelector(".settings-label");
+  button.textContent = "";
+  button.appendChild(img);
+  if (label) button.appendChild(label);
   button.dataset.drawn = name;
 }
 document
@@ -53,9 +65,10 @@ function set(id, text) {
 }
 function update(s) {
   state = s;
+  $("chooseHome").hidden = Boolean(s.homeDefault);
   document.querySelectorAll("[data-favorite]").forEach((button) => {
     const key = button.dataset.favorite;
-    const saved = Boolean(s.favorites?.[key]);
+    const saved = Boolean(s.favorites && s.favorites[key]);
     button.dataset.saved = saved;
     button.setAttribute(
       "aria-label",
@@ -74,7 +87,7 @@ function update(s) {
   set("network", (s.bluetooth ? "Bluetooth   ·   " : "") + s.network);
   set("car", s.car);
   set("street", s.street || "");
-  set("speed", s.speed ?? "—");
+  set("speed", s.speed == null ? "—" : s.speed);
   set("volume", s.volume);
   set("title", m.title || "Spotify");
   set(
@@ -99,7 +112,7 @@ function update(s) {
   ]) {
     const cmd = (m.actions || []).find((a) => re.test(a.id + " " + a.name));
     $(id).disabled = !cmd;
-    $(id).dataset.media = cmd?.id || "";
+    $(id).dataset.media = cmd ? cmd.id : "";
   }
   set("oilValue", o.id ? o.percent + "%" : "Cadastrar");
   set(
@@ -140,6 +153,7 @@ function update(s) {
       s.gps,
       s.mediaAccess,
       s.notifications,
+      s.homeDefault,
     ]);
     if (signature !== lastSettings) {
       lastSettings = signature;
@@ -183,7 +197,7 @@ function openPage(p) {
   $("dash").hidden = p !== "dash";
   $("detail").hidden = p === "dash";
   $("heading").textContent = headings[p] || "";
-  $("content").replaceChildren();
+  $("content").textContent = "";
   document
     .querySelector("footer [data-page=dash]")
     .classList.toggle("current", p === "dash");
@@ -214,7 +228,7 @@ function favoritesForm() {
     input.type = "text";
     input.maxLength = 240;
     input.placeholder = "Rua, número e cidade";
-    input.value = state.favorites?.[key] || "";
+    input.value = (state.favorites && state.favorites[key]) || "";
     group.append(input);
     fields.append(group);
   }
@@ -227,10 +241,7 @@ function favoritesForm() {
   );
   form.onsubmit = (event) => {
     event.preventDefault();
-    action(
-      "saveFavorites",
-      JSON.stringify(Object.fromEntries(new FormData(form))),
-    );
+    action("saveFavorites", JSON.stringify(formValues(form)));
   };
   box.append(form);
 }
@@ -273,7 +284,7 @@ function addressForm(item) {
     input.required = true;
     input.maxLength = max;
     input.placeholder = example;
-    input.value = item?.[key] || "";
+    input.value = (item && item[key]) || "";
     group.append(input);
     fields.append(group);
   }
@@ -292,13 +303,14 @@ function addressForm(item) {
   form.append(fields, actions);
   form.onsubmit = (event) => {
     event.preventDefault();
-    const result = Object.fromEntries(new FormData(form));
-    action("saveAddress", JSON.stringify({ ...result, id: item?.id || "" }));
+    const result = formValues(form);
+    result.id = item ? item.id : "";
+    action("saveAddress", JSON.stringify(result));
   };
   box.append(form);
 }
 function oilForm(isNew) {
-  $("content").replaceChildren();
+  $("content").textContent = "";
   const o = state.oil,
     box = surface(),
     form = el("form"),
@@ -319,7 +331,7 @@ function oilForm(isNew) {
       state.km ? rounded(state.km) : o.id ? 0 : null,
     ],
     ["next", "Km da próxima troca", isNew ? null : o.next],
-    ["warn", "Avisar quando faltarem (km)", o.warn ?? 500],
+    ["warn", "Avisar quando faltarem (km)", o.warn == null ? 500 : o.warn],
   ];
   for (const [name, label, val] of fields) {
     const wrap = el("label", label),
@@ -392,7 +404,7 @@ function table(box, cols, rows) {
 }
 function showHistory(h) {
   if (page === "oil") {
-    $("content").replaceChildren();
+    $("content").textContent = "";
     const box = surface();
     box.append(el("h3", "Trocas registradas"));
     table(
@@ -408,7 +420,7 @@ function showHistory(h) {
   renderDays();
 }
 function renderDays(selected) {
-  $("content").replaceChildren();
+  $("content").textContent = "";
   const box = surface(),
     days = historyData.days;
   if (!days.length) {
@@ -441,7 +453,7 @@ function renderDays(selected) {
   );
 }
 function renderWeather() {
-  $("content").replaceChildren();
+  $("content").textContent = "";
   const box = surface(),
     s = state;
   box.append(
@@ -461,7 +473,7 @@ function renderWeather() {
   box.append(el("small", "Dados meteorológicos · Open-Meteo"));
 }
 function renderSettings() {
-  $("content").replaceChildren();
+  $("content").textContent = "";
   const tabs = el("nav", null, "tabs");
   tabs.setAttribute("aria-label", "Seções das configurações");
   for (const name of ["Inicialização", "Navegação", "Música", "Veículo"]) {
@@ -510,7 +522,10 @@ function renderSettings() {
     row(
       box,
       "Tela inicial da central",
-      button("Escolher launcher", () => action("permission", "home")),
+      button(
+        state.homeDefault ? "Cerato ativo" : "Usar como tela inicial",
+        () => action("permission", "home"),
+      ),
     );
     choice("Registro de viagens pelo GPS", "tracking", ["Desligado", "Ligado"]);
     permission("Localização precisa", "gps", state.gps);
@@ -599,7 +614,8 @@ document.addEventListener("click", (e) => {
   if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.favorite) {
-    if (state.favorites?.[d.favorite]) action("routeFavorite", d.favorite);
+    if (state.favorites && state.favorites[d.favorite])
+      action("routeFavorite", d.favorite);
     else {
       openPage("favorites");
       $("content")
@@ -621,3 +637,4 @@ $("play").onclick = () =>
       : action("permission", "media");
 $("back").onclick = backPage;
 openPage("dash");
+action("ready");

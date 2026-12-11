@@ -5,7 +5,7 @@
 @font-face {
   font-family: Barlow;
   src: url(fonts/semibold.ttf);
-  font-weight: 600 900;
+  font-weight: 600;
 }
 :root {
   color-scheme: dark;
@@ -14,7 +14,12 @@
   --muted: #bcb9c3;
   --red: #f12845;
   --green: #3bd482;
+  --gap: 1.4vh;
   --gap: clamp(7px, 1.4vh, 14px);
+  font:
+    2.2vh Barlow,
+    Roboto,
+    sans-serif;
   font:
     clamp(12px, 2.2vh, 19px) Barlow,
     Roboto,
@@ -60,7 +65,6 @@ button img,
   width: 1.38em;
   height: 1.38em;
   object-fit: contain;
-  filter: invert(1);
   pointer-events: none;
 }
 header,
@@ -74,8 +78,17 @@ header {
   position: relative;
   font-size: 0.92rem;
 }
-header button {
-  padding: 0;
+#chooseHome {
+  padding: 0.25em 0.7em;
+  min-height: 5vh;
+  border: 1px solid #6d3946;
+  border-radius: 0.55em;
+  font-weight: 600;
+}
+.settings-label {
+  display: block;
+  font-size: 0.77rem;
+  line-height: 1.15;
 }
 header time {
   position: absolute;
@@ -101,7 +114,8 @@ header i,
 }
 .dashboard {
   display: grid;
-  grid-template-columns: 1fr 1.01fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.01fr);
+  grid-gap: 1.8vw;
   gap: 1.8vw;
   padding: 0.7vh 1.8vw 1.5vh;
   min-height: 0;
@@ -111,6 +125,7 @@ header i,
 .surface {
   border: 1px solid #22232a;
   background: var(--card);
+  border-radius: 2.8vh;
   border-radius: clamp(10px, 2.8vh, 23px);
 }
 .player {
@@ -126,13 +141,15 @@ header i,
 .record {
   display: flex;
   align-items: center;
+  grid-gap: 2vw;
   gap: 2vw;
   min-width: 0;
 }
 .cover {
   width: 55%;
   max-height: 100%;
-  aspect-ratio: 1;
+  height: 41vh;
+  height: min(41vh, 25vw);
   position: relative;
   overflow: hidden;
   background: linear-gradient(145deg, #ff874c, #b65168 55%, #742f69);
@@ -144,7 +161,10 @@ header i,
 .cover:after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: #31133e;
   clip-path: polygon(
     0 75%,
@@ -163,7 +183,7 @@ header i,
 .cover i {
   position: absolute;
   width: 33%;
-  aspect-ratio: 1;
+  height: 33%;
   border-radius: 100%;
   background: #ffd770;
   right: 13%;
@@ -171,7 +191,10 @@ header i,
 }
 .cover img {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1;
   width: 100%;
   height: 100%;
@@ -189,6 +212,7 @@ small {
   font-size: 0.74rem;
 }
 .metadata h1 {
+  font-size: 4.5vh;
   font-size: clamp(18px, 4.5vh, 46px);
   line-height: 1.05;
   margin: 0.42em 0 0.24em;
@@ -249,9 +273,11 @@ progress::-webkit-progress-value {
 .transport #play {
   background: #fff;
   border-radius: 100%;
-  height: clamp(40px, 12vh, 96px);
+  height: 12vh;
+  width: 12vh;
   min-width: 0;
-  aspect-ratio: 1;
+  max-width: 96px;
+  max-height: 96px;
 }
 .transport #play img,
 .arrow img {
@@ -261,6 +287,7 @@ progress::-webkit-progress-value {
   min-width: 0;
   display: grid;
   grid-template-rows: 1.02fr 1fr 0.87fr minmax(42px, 0.52fr) 1fr;
+  grid-gap: var(--gap);
   gap: var(--gap);
 }
 .vehicle {
@@ -272,9 +299,11 @@ progress::-webkit-progress-value {
 }
 .vehicle > span:first-child {
   display: grid;
+  grid-gap: 0.22em;
   gap: 0.22em;
 }
 .vehicle strong {
+  font-size: 5vh;
   font-size: clamp(19px, 5vh, 52px);
   font-weight: 400;
 }
@@ -293,6 +322,7 @@ progress::-webkit-progress-value {
 .metrics,
 .shortcuts {
   display: grid;
+  grid-gap: 0.8vw;
   gap: 0.8vw;
   min-height: 0;
 }
@@ -303,6 +333,7 @@ progress::-webkit-progress-value {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  grid-gap: 0.5vh;
   gap: 0.5vh;
   text-align: left;
   padding: 1.5vh 1.2vw;
@@ -326,17 +357,21 @@ progress::-webkit-progress-value {
 }
 .map-banner {
   display: flex;
+  grid-gap: 1.25vw;
   gap: 1.25vw;
   align-items: center;
   text-align: left;
   position: relative;
   overflow: hidden;
   padding: 0 2vw;
-  isolation: isolate;
+  z-index: 0;
 }
 .map-art {
   position: absolute;
-  inset: 0 0 0 32%;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 32%;
   z-index: -1;
   background:
     linear-gradient(90deg, var(--card), transparent 93%),
@@ -357,7 +392,8 @@ progress::-webkit-progress-value {
 .map-badge,
 .arrow {
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: center;
   width: 8vh;
   height: 8vh;
   border-radius: 26%;
@@ -381,12 +417,14 @@ progress::-webkit-progress-value {
 .favorites {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-gap: var(--gap);
   gap: var(--gap);
 }
 .favorites button {
   display: flex;
   align-items: center;
   justify-content: center;
+  grid-gap: 0.5em;
   gap: 0.5em;
   min-width: 0;
   border-radius: 0.7em;
@@ -408,11 +446,13 @@ progress::-webkit-progress-value {
   display: grid;
   align-content: center;
   justify-items: center;
+  grid-gap: 1vh;
   gap: 1vh;
 }
 .shortcuts b {
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: center;
   width: 6vh;
   height: 6vh;
   border-radius: 26%;
@@ -432,6 +472,7 @@ footer nav,
 footer div {
   display: flex;
   align-items: center;
+  grid-gap: 0.8vw;
   gap: 0.8vw;
 }
 footer button {
@@ -450,6 +491,7 @@ footer button {
 .detail-heading {
   display: flex;
   align-items: center;
+  grid-gap: 1vw;
   gap: 1vw;
 }
 .detail-heading button {
@@ -469,6 +511,7 @@ footer button {
 }
 .row {
   display: flex;
+  grid-gap: 1em;
   gap: 1em;
   align-items: center;
   justify-content: space-between;
@@ -493,14 +536,17 @@ input {
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
+  grid-gap: 1em;
   gap: 1em;
 }
 .form-grid label {
   display: grid;
+  grid-gap: 0.35em;
   gap: 0.35em;
 }
 .tabs {
   display: flex;
+  grid-gap: 0.5em;
   gap: 0.5em;
   flex-wrap: wrap;
 }
@@ -541,6 +587,7 @@ select {
 #content.settings-layout {
   display: grid;
   grid-template-columns: minmax(9em, 23%) minmax(0, 1fr);
+  grid-gap: 1vw;
   gap: 1vw;
   align-items: start;
 }
@@ -554,6 +601,7 @@ select {
 }
 .choices {
   display: flex;
+  grid-gap: 0.5em;
   gap: 0.5em;
   text-align: right;
 }
@@ -566,6 +614,7 @@ select {
 }
 
 .address-row {
+  grid-gap: 0.8em;
   gap: 0.8em;
   padding: 0.55em 0;
 }
@@ -574,11 +623,24 @@ select {
   flex: 1;
   min-width: 0;
   text-align: left;
+  grid-gap: 0.2em;
   gap: 0.2em;
   overflow-wrap: anywhere;
 }
 .address-actions {
   display: flex;
+  grid-gap: 0.6em;
   gap: 0.6em;
   margin-top: 0.9em;
+}
+
+@supports (aspect-ratio: 1) {
+  .cover {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .cover i {
+    height: auto;
+    aspect-ratio: 1;
+  }
 }

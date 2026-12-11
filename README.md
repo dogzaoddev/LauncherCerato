@@ -56,3 +56,7 @@ Em **Outros endereços**, use **Adicionar endereço** para salvar locais com nom
 ## Google Maps offline
 
 O Google Maps é selecionado na primeira abertura da versão 1.2.2. Você pode escolher o Waze novamente em **Configurações → Navegação**. Para baixar um mapa, vá em **Configurações → Navegação → Mapas offline → Como baixar** e siga as instruções no Google Maps. Baixe com internet uma área que cubra todo o percurso. A navegação de carro na área baixada funciona offline. Trânsito em tempo real e rotas alternativas dependem de internet. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
+
+## Tela inicial da central
+
+Na dashboard, toque em **Usar como tela inicial** e confirme **Cerato** no seletor do Android. O mesmo ajuste fica em **Configurações → Inicialização**. Se o firmware da central oferecer seu próprio seletor, procure **Aplicativos padrão → Tela inicial**. O botão Home da central deve voltar ao launcher selecionado. O atalho **YouTube** abre a versão normal ou para TV instalada. Na ausência das duas, abre o site em um navegador disponível.

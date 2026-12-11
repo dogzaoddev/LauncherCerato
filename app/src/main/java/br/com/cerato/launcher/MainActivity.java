@@ -2,6 +2,7 @@ package br.com.cerato.launcher;
 
 import android.Manifest;
 import android.app.*;
+import android.app.role.RoleManager;
 import android.content.*;
 import android.content.pm.*;
 import android.location.Location;
@@ -25,6 +26,10 @@ public class MainActivity extends Activity {
   private SharedPreferences prefs;
   private SavedAddresses addresses;
   private boolean active, loaded, autoNav;
+  private final Runnable checkDashboard =
+      () -> {
+        if (!loaded && web != null && !isFinishing()) showRecovery();
+      };
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable tick =
       new Runnable() {
@@ -52,6 +57,8 @@ public class MainActivity extends Activity {
     web.setBackgroundColor(0xff07070a);
     setContentView(web);
     web.getSettings().setJavaScriptEnabled(true);
+    web.getSettings().setUseWideViewPort(true);
+    web.getSettings().setTextZoom(100);
     web.getSettings().setAllowContentAccess(false);
     web.getSettings().setAllowFileAccess(false);
     WebViewAssetLoader assets =
@@ -74,13 +81,14 @@ public class MainActivity extends Activity {
             return true;
           }
 
-          public void onPageFinished(WebView view, String url) {
-            loaded = true;
-            sendState();
+          public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            showRecovery();
+            return true;
           }
         });
     web.addJavascriptInterface(new Commands(), "Cerato");
     web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    handler.postDelayed(checkDashboard, 7000);
   }
 
   private void immersive() {
@@ -96,7 +104,7 @@ public class MainActivity extends Activity {
     super.onNewIntent(i);
     setIntent(i);
     autoNav = false;
-    if (web != null) web.evaluateJavascript("window.openPage?.('dash')", null);
+    if (web != null) web.evaluateJavascript("if (window.openPage) window.openPage('dash')", null);
   }
 
   public void onResume() {
@@ -111,7 +119,7 @@ public class MainActivity extends Activity {
       autoNav = false;
       handler.post(
           () -> {
-            if (active) navigate(gpsApp());
+            if (active && web != null) navigate(gpsApp());
           });
     }
   }
@@ -123,13 +131,20 @@ public class MainActivity extends Activity {
   }
 
   public void onDestroy() {
-    web.removeJavascriptInterface("Cerato");
-    web.destroy();
+    handler.removeCallbacks(checkDashboard);
+    if (web != null) {
+      web.removeJavascriptInterface("Cerato");
+      web.destroy();
+    }
     super.onDestroy();
   }
 
   @Override
   public void onBackPressed() {
+    if (web == null) {
+      super.onBackPressed();
+      return;
+    }
     web.evaluateJavascript(
         "window.backPage()",
         result -> {
@@ -222,6 +237,7 @@ public class MainActivity extends Activity {
       s.put("weatherTime", prefs.getLong("weatherTime", 0))
           .put("shade", prefs.getInt("shade", 70))
           .put("car", prefs.getString("car", "Cerato 2012"));
+      s.put("homeDefault", isDefaultHome());
       s.put("overlay", Settings.canDrawOverlays(this))
           .put("usage", MapOverlay.usageAllowed(this))
           .put("gps", DriveService.allowed(this))
@@ -252,7 +268,7 @@ public class MainActivity extends Activity {
                   : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
                       ? "Rede móvel"
                       : "Conectado");
-      web.evaluateJavascript("window.update?.(" + s + ")", null);
+      web.evaluateJavascript("if (window.update) window.update(" + s + ")", null);
     } catch (JSONException ignored) {
     }
   }
@@ -275,6 +291,11 @@ public class MainActivity extends Activity {
 
   private void handle(String type, String value) throws JSONException {
     switch (type) {
+      case "ready":
+        if (web == null) return;
+        loaded = true;
+        handler.removeCallbacks(checkDashboard);
+        break;
       case "navigate":
         navigate(gpsApp());
         break;
@@ -323,8 +344,8 @@ public class MainActivity extends Activity {
           navigate(value);
           break;
         }
-        if (Arrays.asList(MediaAccess.SPOTIFY, "com.google.android.apps.youtube.music")
-            .contains(value)) launch(value);
+        if ("com.google.android.youtube".equals(value)) openYouTube();
+        else if (MediaAccess.SPOTIFY.equals(value)) launch(value);
         break;
       case "media":
         MediaAccess.command(this, value);
@@ -421,6 +442,82 @@ public class MainActivity extends Activity {
         .show();
   }
 
+  private boolean isDefaultHome() {
+    Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+    ResolveInfo selected =
+        getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+    return selected != null && getPackageName().equals(selected.activityInfo.packageName);
+  }
+
+  private void chooseHome() {
+    if (Build.VERSION.SDK_INT >= 29 && !isDefaultHome()) {
+      RoleManager roles = getSystemService(RoleManager.class);
+      if (roles != null
+          && roles.isRoleAvailable(RoleManager.ROLE_HOME)
+          && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+        try {
+          startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), 20);
+          return;
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+          // Some head units expose only the system Home picker.
+        }
+      }
+    }
+    try {
+      startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+    } catch (ActivityNotFoundException | SecurityException ignored) {
+      toast("Abra Aplicativos padrão → Tela inicial e selecione Cerato.");
+      startActivity(new Intent(Settings.ACTION_SETTINGS));
+    }
+  }
+
+  private void openYouTube() {
+    String[] variants = {"com.google.android.youtube", "com.google.android.youtube.tv"};
+    for (String pkg : variants) {
+      Intent app = getPackageManager().getLaunchIntentForPackage(pkg);
+      if (app == null) app = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+      if (app != null) {
+        startActivity(app);
+        return;
+      }
+    }
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://m.youtube.com/")));
+    } catch (ActivityNotFoundException | SecurityException error) {
+      toast("Instale o YouTube ou um navegador para abrir o atalho.");
+    }
+  }
+
+  private void showRecovery() {
+    if (web == null) return;
+    WebView failed = web;
+    web = null;
+    loaded = false;
+    handler.removeCallbacks(checkDashboard);
+    LinearLayout menu = new LinearLayout(this);
+    menu.setOrientation(LinearLayout.VERTICAL);
+    int margin = (int) (20 * getResources().getDisplayMetrics().density);
+    menu.setPadding(margin, margin, margin, margin);
+    TextView explanation = new TextView(this);
+    explanation.setText("O painel não abriu. Use estes controles para recuperar o Cerato.");
+    menu.addView(explanation);
+    addRecoveryButton(menu, "Usar como tela inicial", this::chooseHome);
+    addRecoveryButton(menu, "Verificar atualizações", updates::check);
+    addRecoveryButton(menu, "Abrir Google Maps", () -> launch(MapOverlay.MAPS));
+    addRecoveryButton(menu, "Tentar carregar o painel", this::recreate);
+    ScrollView scroll = new ScrollView(this);
+    scroll.addView(menu);
+    setContentView(scroll);
+    failed.destroy();
+  }
+
+  private void addRecoveryButton(LinearLayout menu, String label, Runnable action) {
+    Button button = new Button(this);
+    button.setText(label);
+    button.setOnClickListener(view -> action.run());
+    menu.addView(button);
+  }
+
   private void permission(String name) {
     switch (name) {
       case "gps":
@@ -443,7 +540,7 @@ public class MainActivity extends Activity {
         startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         break;
       case "home":
-        startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        chooseHome();
         break;
       case "sound":
         startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
