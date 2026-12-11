@@ -15,6 +15,7 @@ import org.json.*;
 
 public class MapOverlay extends Service {
   static final String MAPS = "com.google.android.apps.maps", WAZE = "com.waze";
+  static final String MAPS_RIGHT = "mapsOverlayRight", WAZE_RIGHT = "wazeOverlayRight";
   private final Handler handler = new Handler(Looper.getMainLooper());
   private WindowManager windows;
   private final List<View> layers = new ArrayList<>();
@@ -26,6 +27,12 @@ public class MapOverlay extends Service {
   private long eventCursor;
   private String target, lastCover = "";
   private int width, height, col, gap;
+
+  static boolean panelOnRight(SharedPreferences prefs, String navigator) {
+    return MAPS.equals(navigator)
+        ? prefs.getBoolean(MAPS_RIGHT, true)
+        : prefs.getBoolean(WAZE_RIGHT, false);
+  }
 
   static boolean usageAllowed(Context c) {
     AppOpsManager ops = c.getSystemService(AppOpsManager.class);
@@ -199,7 +206,7 @@ public class MapOverlay extends Service {
     height = m.heightPixels;
     gap = Math.max(8, width / 80);
     col = width * 26 / 100;
-    boolean onRight = MAPS.equals(target);
+    boolean onRight = panelOnRight(Conditions.prefs(this), target);
     int cardX = onRight ? width - col - gap : gap;
     speed = label("", hidden ? 21 : 38);
     if (hidden) {

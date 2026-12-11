@@ -232,6 +232,8 @@ public class MainActivity extends Activity {
       }
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
+      s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
+          .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
       for (String key : new String[] {"temp", "high", "low"})
         if (prefs.contains(key)) s.put(key, prefs.getInt(key, 0));
       s.put("weatherTime", prefs.getLong("weatherTime", 0))
@@ -358,7 +360,14 @@ public class MainActivity extends Activity {
             prefs.edit().putInt(key, Math.min(80, Math.max(0, j.getInt("value")))).apply();
           else if (key.equals("car"))
             prefs.edit().putString(key, j.getString("value").trim()).apply();
-          else if (Arrays.asList("maps", "autoNav", "tabSpeed", "tracking").contains(key)) {
+          else if (Arrays.asList(
+                  "maps",
+                  "autoNav",
+                  "tabSpeed",
+                  "tracking",
+                  MapOverlay.MAPS_RIGHT,
+                  MapOverlay.WAZE_RIGHT)
+              .contains(key)) {
             prefs.edit().putBoolean(key, j.getBoolean("value")).apply();
             if (key.equals("tracking")) {
               if (j.getBoolean("value")) startTracking();

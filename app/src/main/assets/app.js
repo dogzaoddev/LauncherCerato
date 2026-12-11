@@ -41,6 +41,8 @@ let state = {
     tabSpeed: true,
     tracking: true,
     maps: true,
+    mapsOverlayRight: true,
+    wazeOverlayRight: false,
   },
   page = "dash",
   tab = "Navegação",
@@ -145,6 +147,8 @@ function update(s) {
   if (page === "settings") {
     const signature = JSON.stringify([
       s.maps,
+      s.mapsOverlayRight,
+      s.wazeOverlayRight,
       s.autoNav,
       s.tracking,
       s.tabSpeed,
@@ -532,6 +536,14 @@ function renderSettings() {
     permission("Avisos de manutenção", "notifications", state.notifications);
   } else if (tab === "Navegação") {
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
+    choice("Lado dos cartões no Waze", "wazeOverlayRight", [
+      "Esquerda",
+      "Direita",
+    ]);
+    choice("Lado dos cartões no Google Maps", "mapsOverlayRight", [
+      "Esquerda",
+      "Direita",
+    ]);
     row(
       box,
       "Mapas offline",
@@ -555,7 +567,13 @@ function renderSettings() {
     range.ariaLabel = "Intensidade do degradê";
     const preview = el("div", null, "preview");
     preview.style.setProperty("--shade", state.shade / 100);
-    preview.style.setProperty("--shade-angle", state.maps ? "270deg" : "90deg");
+    const previewOnRight = state.maps
+      ? state.mapsOverlayRight !== false
+      : state.wazeOverlayRight === true;
+    preview.style.setProperty(
+      "--shade-angle",
+      previewOnRight ? "270deg" : "90deg",
+    );
     range.oninput = () =>
       preview.style.setProperty("--shade", range.value / 100);
     range.onchange = () => pref("shade", Number(range.value));
