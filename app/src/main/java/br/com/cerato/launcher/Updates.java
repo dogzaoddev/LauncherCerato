@@ -1,12 +1,15 @@
 package br.com.cerato.launcher;
 
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
-import androidx.core.content.FileProvider;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +26,6 @@ final class Updates {
   private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
   private final MainActivity activity;
   private boolean busy;
-  private File pendingInstall;
 
   Updates(MainActivity activity) {
     this.activity = activity;
@@ -31,10 +33,6 @@ final class Updates {
 
   void check() {
     if (busy) return;
-    if (pendingInstall != null && activity.getPackageManager().canRequestPackageInstalls()) {
-      install(pendingInstall);
-      return;
-    }
     busy = true;
     activity.toast("Consultando atualizações…");
     WORKER.execute(
@@ -97,38 +95,35 @@ final class Updates {
           try {
             File directory = new File(activity.getCacheDir(), "updates");
             if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Diretório");
-            partial = File.createTempFile("cerato-", ".apk", directory);
-            HttpURLConnection connection = connect(release.url);
-            try (InputStream stream = connection.getInputStream();
-                FileOutputStream output = new FileOutputStream(partial)) {
-              if (copy(stream, output, release.size) != release.size)
-                throw new IOException("Tamanho");
-            } finally {
-              connection.disconnect();
+            File apk = new File(directory, "LauncherCerato-" + release.code + ".apk");
+            if (!apk.isFile() || apk.length() != release.size) {
+              partial = File.createTempFile("cerato-", ".apk", directory);
+              HttpURLConnection connection = connect(release.url);
+              try (InputStream stream = connection.getInputStream();
+                  FileOutputStream output = new FileOutputStream(partial)) {
+                if (copy(stream, output, release.size) != release.size)
+                  throw new IOException("Tamanho");
+              } finally {
+                connection.disconnect();
+              }
+              if (!partial.renameTo(apk)) throw new IOException("Salvar");
             }
-            PackageInfo current = installed();
-            PackageInfo next =
-                activity
-                    .getPackageManager()
-                    .getPackageArchiveInfo(
-                        partial.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
-            if (next == null
-                || !current.packageName.equals(next.packageName)
-                || next.getLongVersionCode() != release.code
-                || next.getLongVersionCode() <= current.getLongVersionCode()
-                || next.signingInfo == null
-                || current.signingInfo == null
-                || !Arrays.equals(
-                    next.signingInfo.getApkContentsSigners(),
-                    current.signingInfo.getApkContentsSigners())) {
-              finish(() -> activity.toast("APK incompatível com esta instalação do Cerato."));
+            String problem = incompatibility(apk, release);
+            if (problem != null) {
+              apk.delete();
+              finish(
+                  () ->
+                      new AlertDialog.Builder(activity)
+                          .setTitle("Atualização não instalada")
+                          .setMessage(problem)
+                          .setPositiveButton("OK", null)
+                          .show());
               return;
             }
-            File apk = new File(directory, "LauncherCerato.apk");
-            if (!partial.renameTo(apk)) throw new IOException("Salvar");
             finish(() -> install(apk));
           } catch (Exception error) {
-            finish(() -> activity.toast("Não foi possível baixar o APK. Tente novamente."));
+            android.util.Log.w("CeratoUpdate", "Falha ao preparar o APK", error);
+            finish(() -> activity.toast("Não foi possível preparar o APK. Tente novamente."));
           } finally {
             if (partial != null) partial.delete();
           }
@@ -136,18 +131,48 @@ final class Updates {
   }
 
   private PackageInfo installed() throws PackageManager.NameNotFoundException {
-    return activity
-        .getPackageManager()
-        .getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+    return activity.getPackageManager().getPackageInfo(activity.getPackageName(), signatureFlags());
+  }
+
+  private static int signatureFlags() {
+    return PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
+  }
+
+  private static Signature[] signers(PackageInfo info) {
+    return info.signingInfo != null ? info.signingInfo.getApkContentsSigners() : info.signatures;
+  }
+
+  private String incompatibility(File apk, Release release)
+      throws PackageManager.NameNotFoundException {
+    PackageManager manager = activity.getPackageManager();
+    PackageInfo current = installed();
+    PackageInfo next = manager.getPackageArchiveInfo(apk.getAbsolutePath(), signatureFlags());
+    // Some firmware can read the manifest even when it omits signing metadata.
+    // PackageInstaller validates the signature against the installed app when committing.
+    if (next == null) next = manager.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+    if (next == null) return "A central não conseguiu ler o APK baixado.";
+    if (!current.packageName.equals(next.packageName) || next.getLongVersionCode() != release.code)
+      return "O APK baixado não corresponde à versão publicada do Cerato.";
+    if (next.getLongVersionCode() <= current.getLongVersionCode())
+      return "O Cerato já está nesta versão ou em uma versão mais recente.";
+    Signature[] nextSigners = signers(next);
+    Signature[] installedSigners = signers(current);
+    if (nextSigners != null
+        && nextSigners.length > 0
+        && installedSigners != null
+        && installedSigners.length > 0
+        && !Arrays.equals(nextSigners, installedSigners))
+      return "A assinatura do APK difere da instalação atual. Atualizar sem perder os dados exige"
+                 + " um APK assinado com a mesma chave da sua instalação.";
+    return null;
   }
 
   private void install(File apk) {
     if (!activity.getPackageManager().canRequestPackageInstalls()) {
-      pendingInstall = apk;
       new AlertDialog.Builder(activity)
           .setTitle("Permitir instalação do Cerato")
           .setMessage(
-              "Autorize esta fonte. Ao voltar, toque em Verificar atualizações para instalar o APK"
+              "Autorize esta fonte. Ao voltar, toque em Verificar atualizações para usar o APK já"
                   + " baixado.")
           .setPositiveButton(
               "Abrir configurações",
@@ -165,27 +190,59 @@ final class Updates {
           .show();
       return;
     }
-    pendingInstall = null;
-    if (!apk.isFile()) {
-      activity.toast("O APK saiu do cache. Verifique as atualizações novamente.");
-      return;
-    }
-    Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".updates", apk);
-    try {
-      activity.startActivity(
-          new Intent(Intent.ACTION_VIEW)
-              .setDataAndType(uri, "application/vnd.android.package-archive")
-              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-    } catch (android.content.ActivityNotFoundException | SecurityException error) {
-      activity.toast("O instalador do Android está indisponível.");
-    }
+    if (busy) return;
+    busy = true;
+    WORKER.execute(
+        () -> {
+          PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+          int sessionId = -1;
+          boolean committed = false;
+          try {
+            PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(
+                    PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(activity.getPackageName());
+            params.setSize(apk.length());
+            if (Build.VERSION.SDK_INT >= 31) {
+              params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            }
+            sessionId = installer.createSession(params);
+            try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+              try (InputStream input = new FileInputStream(apk);
+                  OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
+                copy(input, output, apk.length());
+                session.fsync(output);
+              }
+              Intent result = new Intent(activity, UpdateInstallReceiver.class);
+              PendingIntent callback =
+                  PendingIntent.getBroadcast(
+                      activity,
+                      sessionId,
+                      result,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+              session.commit(callback.getIntentSender());
+              committed = true;
+            }
+          } catch (IOException | RuntimeException error) {
+            android.util.Log.w("CeratoUpdate", "Falha ao iniciar a sessão de instalação", error);
+            finish(() -> activity.toast("Não foi possível iniciar o instalador do Android."));
+          } finally {
+            if (committed) finish(() -> {});
+            else if (sessionId >= 0) {
+              try {
+                installer.abandonSession(sessionId);
+              } catch (RuntimeException ignored) {
+              }
+            }
+          }
+        });
   }
 
   private void finish(Runnable callback) {
     activity.runOnUiThread(
         () -> {
           busy = false;
-          if (!activity.isFinishing() && !activity.isDestroyed() && activity.hasWindowFocus()) {
+          if (!activity.isFinishing() && !activity.isDestroyed()) {
             callback.run();
           }
         });
