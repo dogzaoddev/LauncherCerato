@@ -264,7 +264,9 @@ public class MainActivity extends Activity {
               getSystemService(NotificationManager.class)
                   .isNotificationListenerAccessGranted(new ComponentName(this, MediaAccess.class)));
       AudioManager audio = getSystemService(AudioManager.class);
-      s.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC));
+      s.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+          .put("volumeMin", audio.getStreamMinVolume(AudioManager.STREAM_MUSIC))
+          .put("volumeMax", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
       boolean bluetooth =
           Arrays.stream(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
               .anyMatch(
@@ -417,9 +419,7 @@ public class MainActivity extends Activity {
         permission(value);
         break;
       case "volume":
-        getSystemService(AudioManager.class)
-            .adjustStreamVolume(
-                AudioManager.STREAM_MUSIC, value.equals("+") ? 1 : -1, AudioManager.FLAG_SHOW_UI);
+        if ("+".equals(value) || "-".equals(value)) changeMediaVolume("+".equals(value) ? 1 : -1);
         break;
       case "brightness":
         {
@@ -447,6 +447,32 @@ public class MainActivity extends Activity {
                 .build()
             : Uri.parse("google.navigation:q=" + Uri.encode(address));
     navigate(navigator, new Intent(Intent.ACTION_VIEW, route).setPackage(navigator));
+  }
+
+  private void changeMediaVolume(int direction) {
+    AudioManager audio = getSystemService(AudioManager.class);
+    if (audio.isVolumeFixed()) {
+      toast("Esta saída usa o controle de volume da central.");
+      return;
+    }
+    int stream = AudioManager.STREAM_MUSIC;
+    int current = audio.getStreamVolume(stream);
+    int next =
+        Math.max(
+            audio.getStreamMinVolume(stream),
+            Math.min(audio.getStreamMaxVolume(stream), current + direction));
+    if (next == current) return;
+    try {
+      audio.setStreamVolume(stream, next, 0);
+    } catch (SecurityException error) {
+      toast("O Android bloqueou o ajuste do volume de mídia.");
+      return;
+    }
+    handler.postDelayed(
+        () -> {
+          if (active) sendState();
+        },
+        200);
   }
 
   private void showAddresses() {

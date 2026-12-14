@@ -156,18 +156,14 @@
           <span class="settings-label">Configurações</span>
         </button>
       </nav>
-      <div>
-        <button
-          data-volume="-"
-          aria-label="Diminuir volume"
-          data-icon="volume-1"
-        ></button
-        ><span id="volume">—</span
-        ><button
-          data-volume="+"
-          aria-label="Aumentar volume"
-          data-icon="volume-2"
-        ></button>
+      <div class="volume-controls" role="group" aria-label="Volume de mídia">
+        <button type="button" data-volume="-" aria-label="Diminuir volume">
+          −
+        </button>
+        <span id="volume" role="status" aria-label="Nível do volume">—</span>
+        <button type="button" data-volume="+" aria-label="Aumentar volume">
+          +
+        </button>
       </div>
     </footer>
     <script src="app.js"></script>

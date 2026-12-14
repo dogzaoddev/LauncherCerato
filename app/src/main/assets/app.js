@@ -124,7 +124,11 @@ function update(s) {
   set("car", s.car);
   set("street", s.street || "");
   set("speed", s.speed == null ? "—" : s.speed);
-  set("volume", s.volume);
+  set("volume", s.volume == null ? "—" : s.volume);
+  document.querySelector('[data-volume="-"]').disabled =
+    Number.isFinite(s.volumeMin) && s.volume <= s.volumeMin;
+  document.querySelector('[data-volume="+"]').disabled =
+    Number.isFinite(s.volumeMax) && s.volume >= s.volumeMax;
   set("title", m.title || "Spotify");
   set(
     "artist",

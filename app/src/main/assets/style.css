@@ -498,6 +498,23 @@ footer button {
   min-width: 4.5vw;
   min-height: 7vh;
 }
+footer .volume-controls button {
+  width: 48px;
+  min-width: 44px;
+  min-height: 36px;
+  height: 9vh;
+  max-height: 52px;
+  border: 1px solid #30313b;
+  border-radius: 0.65em;
+  background: var(--card);
+  font-size: 1.55rem;
+  line-height: 1;
+}
+#volume {
+  min-width: 2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .current {
   border-bottom: 2px solid var(--red);
 }
