@@ -12,9 +12,6 @@ import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
-import android.media.VolumeProvider;
-import android.media.session.MediaController;
-import android.media.session.PlaybackState;
 import android.net.*;
 import android.os.*;
 import android.provider.Settings;
@@ -29,6 +26,7 @@ import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
+  private static final int IMPORT_MAP = 27;
   private static final List<String> FAVORITES = Arrays.asList("home", "work");
 
   private static final String[] YOUTUBE_PACKAGES = {
@@ -39,13 +37,13 @@ public class MainActivity extends Activity {
   private SharedPreferences prefs;
   private SavedAddresses addresses;
   private OfflineMap offlineMap;
+  private MapRegion importRegion;
   private boolean active, loaded, autoNav;
   private final Runnable checkDashboard =
       () -> {
         if (!loaded && web != null && !isFinishing()) showRecovery();
       };
   private final Handler handler = new Handler(Looper.getMainLooper());
-  private Runnable volumeCheck;
   private final Runnable tick =
       new Runnable() {
         public void run() {
@@ -64,6 +62,7 @@ public class MainActivity extends Activity {
     }
     addresses = new SavedAddresses(prefs);
     offlineMap = new OfflineMap(this);
+    if (state != null) importRegion = MapRegion.find(state.getString("importMapRegion"));
     autoNav =
         state == null
             && prefs.getBoolean("autoNav", false)
@@ -147,7 +146,6 @@ public class MainActivity extends Activity {
   public void onPause() {
     active = false;
     handler.removeCallbacks(tick);
-    if (volumeCheck != null) handler.removeCallbacks(volumeCheck);
     super.onPause();
   }
 
@@ -245,7 +243,16 @@ public class MainActivity extends Activity {
           .put("today", db.number("SELECT SUM(meters)/1000 FROM trips WHERE day=?", day))
           .put("trips", db.number("SELECT COUNT(*) FROM trips WHERE day=?", day))
           .put("media", MediaAccess.snapshot(this));
-      s.put("offlineMap", offlineMap.status());
+      MapRegion region = mapRegion();
+      JSONArray regions = new JSONArray();
+      for (MapRegion item : MapRegion.values()) {
+        regions.put(item.metadata().put("status", offlineMap.status(item)));
+      }
+      s.put("mapRegions", regions)
+          .put("mapRegion", region.metadata())
+          .put("offlineMap", offlineMap.status(region))
+          .put("offlineMapRevision", offlineMap.revision(region))
+          .put("offlineMapError", offlineMap.error(region));
       Location l = DriveService.fix;
       if (DriveService.fresh()) {
         JSONObject position =
@@ -284,24 +291,6 @@ public class MainActivity extends Activity {
               getSystemService(NotificationManager.class)
                   .isNotificationListenerAccessGranted(new ComponentName(this, MediaAccess.class)));
       AudioManager audio = getSystemService(AudioManager.class);
-      MediaController remote = remoteSpotify();
-      MediaController.PlaybackInfo remoteVolume = remote == null ? null : remote.getPlaybackInfo();
-      if (remoteVolume != null) {
-        s.put("volume", remoteVolume.getCurrentVolume())
-            .put("volumeMin", 0)
-            .put("volumeMax", remoteVolume.getMaxVolume())
-            .put(
-                "volumeFixed",
-                remoteVolume.getVolumeControl() == VolumeProvider.VOLUME_CONTROL_FIXED);
-      } else {
-        int stream = AudioManager.STREAM_MUSIC;
-        int min = audio.getStreamMinVolume(stream);
-        int max = audio.getStreamMaxVolume(stream);
-        s.put("volume", audio.getStreamVolume(stream))
-            .put("volumeMin", min)
-            .put("volumeMax", max)
-            .put("volumeFixed", audio.isVolumeFixed() || max <= min);
-      }
       boolean bluetooth =
           Arrays.stream(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
               .anyMatch(
@@ -366,8 +355,31 @@ public class MainActivity extends Activity {
         toast("Destinos salvos");
         web.evaluateJavascript("openPage('dash')", null);
         break;
+      case "mapRegion":
+        MapRegion selected = MapRegion.find(value);
+        if (selected != null) prefs.edit().putString("mapRegion", selected.id).apply();
+        break;
       case "downloadLocalMap":
-        offlineMap.download("replace".equals(value));
+        if (!offlineMap.download(mapRegion())) toast("Já há um mapa sendo preparado.");
+        break;
+      case "downloadGeofabrik":
+        startActivity(
+            new Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse(
+                    "https://download.geofabrik.de/south-america/brazil/sul-latest.osm.pbf")));
+        break;
+      case "viewLocalMapSource":
+        startActivity(
+            new Intent(Intent.ACTION_VIEW, Uri.parse(OfflineMap.browserUrl(mapRegion()))));
+        break;
+      case "importLocalMap":
+        importRegion = mapRegion();
+        startActivityForResult(
+            new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*"),
+            IMPORT_MAP);
         break;
       case "offlineMaps":
         new AlertDialog.Builder(this)
@@ -456,9 +468,6 @@ public class MainActivity extends Activity {
       case "permission":
         permission(value);
         break;
-      case "volume":
-        if ("+".equals(value) || "-".equals(value)) changeMediaVolume("+".equals(value) ? 1 : -1);
-        break;
       case "brightness":
         {
           WindowManager.LayoutParams params = getWindow().getAttributes();
@@ -487,75 +496,26 @@ public class MainActivity extends Activity {
     navigate(navigator, new Intent(Intent.ACTION_VIEW, route).setPackage(navigator));
   }
 
-  private MediaController remoteSpotify() {
-    MediaController session = MediaAccess.controller(this);
-    if (session == null) return null;
-    MediaController.PlaybackInfo info = session.getPlaybackInfo();
-    PlaybackState playback = session.getPlaybackState();
-    return info != null
-            && info.getPlaybackType() == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
-            && playback != null
-            && playback.getState() == PlaybackState.STATE_PLAYING
-        ? session
-        : null;
+  private MapRegion mapRegion() {
+    MapRegion region = MapRegion.find(prefs.getString("mapRegion", ""));
+    return region == null ? MapRegion.VALE : region;
   }
 
-  private void changeMediaVolume(int direction) {
-    if (volumeCheck != null) handler.removeCallbacks(volumeCheck);
-    AudioManager audio = getSystemService(AudioManager.class);
-    MediaController remote = remoteSpotify();
-    MediaController.PlaybackInfo remoteVolume = remote == null ? null : remote.getPlaybackInfo();
-    int adjustment = direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
-    try {
-      if (remoteVolume != null) {
-        if (remoteVolume.getVolumeControl() == VolumeProvider.VOLUME_CONTROL_FIXED) {
-          toast("Ajuste o volume no dispositivo que está reproduzindo o Spotify.");
-          return;
-        }
-        remote.adjustVolume(adjustment, 0);
-        return;
-      }
-      int stream = AudioManager.STREAM_MUSIC;
-      int min = audio.getStreamMinVolume(stream);
-      int max = audio.getStreamMaxVolume(stream);
-      if (audio.isVolumeFixed() || max <= min) {
-        openVolumePanel();
-        return;
-      }
-      int current = audio.getStreamVolume(stream);
-      int next = Math.max(min, Math.min(max, current + direction));
-      if (next == current) return;
-      audio.setStreamVolume(stream, next, 0);
-
-      volumeCheck =
-          () -> {
-            if (!active) return;
-            sendState();
-            if (audio.getStreamVolume(stream) == current && remoteSpotify() == null) {
-              // Some head-unit firmwares expose the media level but only accept changes in system
-              // UI.
-              openVolumePanel();
-            }
-          };
-      handler.postDelayed(volumeCheck, 400);
-    } catch (SecurityException error) {
-      openVolumePanel();
-    }
+  @Override
+  protected void onSaveInstanceState(Bundle state) {
+    super.onSaveInstanceState(state);
+    if (importRegion != null) state.putString("importMapRegion", importRegion.id);
   }
 
-  private void openVolumePanel() {
-    if (Build.VERSION.SDK_INT >= 29) {
-      try {
-        startActivity(new Intent(Settings.Panel.ACTION_VOLUME));
-        return;
-      } catch (ActivityNotFoundException | SecurityException ignored) {
-        // Older or customized firmware may only expose standard sound settings.
-      }
-    }
-    try {
-      startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
-    } catch (ActivityNotFoundException | SecurityException error) {
-      toast("Esta saída usa o controle de volume da central.");
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent result) {
+    super.onActivityResult(requestCode, resultCode, result);
+    if (requestCode != IMPORT_MAP) return;
+    MapRegion region = importRegion == null ? mapRegion() : importRegion;
+    importRegion = null;
+    if (resultCode == RESULT_OK && result != null && result.getData() != null) {
+      if (!offlineMap.importFile(region, result.getData())) toast("Já há um mapa sendo preparado.");
+      sendState();
     }
   }
 

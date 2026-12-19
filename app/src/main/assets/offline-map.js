@@ -7,9 +7,19 @@ const updateLocalMap = (() => {
   const download = document.getElementById("downloadLocalMap");
   const gpsSetup = document.getElementById("mapGpsSetup");
   const credit = document.getElementById("mapCredit");
-  const center = { lat: -29.518, lon: -50.778 };
-  const area = { south: -29.675, west: -50.885, north: -29.465, east: -50.715 };
-  const metersLon = 111320 * Math.cos((center.lat * Math.PI) / 180);
+  const defaultRegion = {
+    id: "paranhana",
+    name: "Vale do Paranhana",
+    lat: -29.518,
+    lon: -50.778,
+    south: -29.675,
+    west: -50.885,
+    north: -29.465,
+    east: -50.715,
+  };
+  let area = defaultRegion;
+  let mapKey = null;
+  let metersLon = 111320 * Math.cos((area.lat * Math.PI) / 180);
   const majorRoad = /^(motorway|trunk|primary|secondary|tertiary)(_|$)/;
   let features = null;
   let phase = "";
@@ -24,8 +34,8 @@ const updateLocalMap = (() => {
 
   function project(lat, lon) {
     return {
-      x: (lon - center.lon) * metersLon,
-      y: (center.lat - lat) * 111320,
+      x: (lon - area.lon) * metersLon,
+      y: (area.lat - lat) * 111320,
     };
   }
 
@@ -46,12 +56,17 @@ const updateLocalMap = (() => {
 
   function loadMap() {
     loadFailed = false;
-    fetch("/offline-map/paranhana.json", { cache: "no-store" })
+    const requested = mapKey;
+    fetch(
+      "/offline-map/" + area.id + ".json?v=" + encodeURIComponent(requested),
+      { cache: "no-store" },
+    )
       .then((response) => {
         if (!response.ok) throw new Error("Mapa indisponível");
         return response.json();
       })
       .then((data) => {
+        if (requested !== mapKey) return;
         const layers = [];
         data.elements.forEach((way) => {
           if (!way.tags || !Array.isArray(way.geometry)) return;
@@ -63,7 +78,12 @@ const updateLocalMap = (() => {
           let points = [];
           // Overpass inserts null where geometry extends beyond the downloaded area.
           way.geometry.concat(null).forEach((point) => {
-            if (point) points.push(project(point.lat, point.lon));
+            if (
+              point &&
+              Number.isFinite(point.lat) &&
+              Number.isFinite(point.lon)
+            )
+              points.push(project(point.lat, point.lon));
             else {
               const feature = toFeature(
                 points,
@@ -82,6 +102,7 @@ const updateLocalMap = (() => {
         requestDraw();
       })
       .catch(() => {
+        if (requested !== mapKey) return;
         loadFailed = true;
         updateStatus();
       });
@@ -119,14 +140,13 @@ const updateLocalMap = (() => {
     if (status.textContent !== message) status.textContent = message;
     credit.hidden = !ready;
     download.hidden = phase === "ready" && !loadFailed;
-    download.dataset.mapReplace = loadFailed ? "replace" : "";
     download.disabled = phase === "downloading";
     download.textContent =
       phase === "downloading"
         ? "Baixando…"
         : phase === "error" || loadFailed
           ? "Tentar novamente"
-          : "Baixar mapa";
+          : "Configurar mapa";
   }
 
   function distance(a, b) {
@@ -274,7 +294,10 @@ const updateLocalMap = (() => {
       canvas.height = pixelHeight;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#25352f";
+    const land = ctx.createLinearGradient(0, h, w, 0);
+    land.addColorStop(0, "#182521");
+    land.addColorStop(1, "#29403a");
+    ctx.fillStyle = land;
     ctx.fillRect(0, 0, w, h);
     if (!features) return;
     const scale = h / 490;
@@ -284,8 +307,8 @@ const updateLocalMap = (() => {
       right = (w - offsetX) / scale;
     const top = -offsetY / scale,
       bottom = (h - offsetY) / scale;
-    const colors = ["#2c6473", "#56655b", "#bb9b70"];
-    const widths = [4.3, 1.35, 3.1];
+    const colors = ["#438392", "#62736a", "#c49f6d"];
+    const widths = [5.5, 1.6, 3.35];
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     features.forEach((way) => {
@@ -311,8 +334,8 @@ const updateLocalMap = (() => {
     ctx.save();
     ctx.translate(marker.x * scale + offsetX, marker.y * scale + offsetY);
     ctx.beginPath();
-    ctx.arc(0, 0, 11, 0, 2 * Math.PI);
-    ctx.fillStyle = "rgba(235,87,83,.24)";
+    ctx.arc(0, 0, 13, 0, 2 * Math.PI);
+    ctx.fillStyle = "rgba(255,119,82,.30)";
     ctx.fill();
     ctx.rotate((marker.angle * Math.PI) / 180);
     ctx.beginPath();
@@ -333,11 +356,25 @@ const updateLocalMap = (() => {
   document.addEventListener("visibilitychange", requestDraw);
 
   return (state) => {
+    const nextArea = state.mapRegion || defaultRegion;
+    const key = nextArea.id + ":" + (state.offlineMapRevision || 0);
     const newPhase = state.offlineMap || "missing";
-    if (newPhase !== phase) {
-      phase = newPhase;
-      if (phase === "ready") loadMap();
+    if (key !== mapKey || (newPhase === "ready" && phase !== "ready")) {
+      mapKey = key;
+      area = nextArea;
+      metersLon = 111320 * Math.cos((area.lat * Math.PI) / 180);
+      features = null;
+      marker = null;
+      lastFix = null;
+      movement = null;
+      loadFailed = false;
+      camera = { x: 0, y: 0 };
+      if (newPhase === "ready") loadMap();
     }
+    phase = newPhase;
+    const regionLabel = document.getElementById("localMapRegion");
+    if (regionLabel.textContent !== area.name)
+      regionLabel.textContent = area.name;
     reducedMotion =
       Boolean(state.reducedMotion || state.systemReducedMotion) ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;

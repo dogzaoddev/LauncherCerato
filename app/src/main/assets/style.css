@@ -288,9 +288,10 @@ progress::-webkit-progress-value {
 .stack {
   min-width: 0;
   display: grid;
-  grid-template-rows:
-    minmax(0, 0.92fr) minmax(0, 0.96fr) minmax(0, 1.52fr)
-    minmax(42px, 0.46fr) minmax(0, 0.76fr);
+  grid-template-rows: minmax(0, 0.92fr) minmax(0, 0.96fr) minmax(
+      0,
+      2.08fr
+    ) minmax(0, 0.78fr);
   grid-gap: var(--gap);
   gap: var(--gap);
 }
@@ -364,6 +365,7 @@ progress::-webkit-progress-value {
   min-height: 0;
   overflow: hidden;
   background: #192723;
+  border-color: #36443d;
 }
 .local-map canvas {
   position: absolute;
@@ -392,6 +394,7 @@ progress::-webkit-progress-value {
 .map-summary {
   display: block;
   width: 48%;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
 }
 .map-summary small,
 .map-summary b,
@@ -399,9 +402,12 @@ progress::-webkit-progress-value {
   display: block;
 }
 .map-summary b {
-  font-size: 1.25rem;
+  font-size: 1.55rem;
   margin: 0.22em 0 0.35em;
   line-height: 1.1;
+}
+#localMapRegion {
+  text-transform: uppercase;
 }
 #localMapStreet {
   max-width: 90%;
@@ -519,22 +525,18 @@ footer button {
   min-width: 4.5vw;
   min-height: 7vh;
 }
-footer .volume-controls button {
-  width: 48px;
-  min-width: 44px;
-  min-height: 36px;
-  height: 9vh;
-  max-height: 52px;
-  border: 1px solid #30313b;
-  border-radius: 0.65em;
-  background: var(--card);
-  font-size: 1.55rem;
-  line-height: 1;
+footer .favorites {
+  display: grid;
+  width: 49%;
+  min-width: 0;
 }
-#volume {
-  min-width: 2em;
+footer .favorites button {
+  padding: 0.35em 0.3em;
+  font-size: 0.9rem;
+}
+footer .favorites span {
+  min-width: 0;
   text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 .current {
   border-bottom: 2px solid var(--red);

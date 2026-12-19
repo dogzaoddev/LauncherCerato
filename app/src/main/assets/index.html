@@ -82,7 +82,7 @@
         </div>
         <section
           class="local-map panel"
-          aria-label="Mapa offline do Vale do Paranhana"
+          aria-label="Mapa offline da dashboard"
         >
           <canvas id="localMapCanvas" aria-hidden="true"></canvas>
           <button
@@ -91,7 +91,7 @@
             aria-labelledby="navLabel"
           >
             <span class="map-summary">
-              <small>VALE DO PARANHANA</small>
+              <small id="localMapRegion">Vale do Paranhana</small>
               <b id="mapStatus">Mapa offline</b>
               <small id="localMapStreet" hidden></small>
               <span id="navLabel">Abrir Google Maps ›</span>
@@ -100,10 +100,10 @@
           <button
             type="button"
             id="downloadLocalMap"
-            data-act="downloadLocalMap"
+            data-page="mapSetup"
             hidden
           >
-            Baixar mapa
+            Configurar mapa
           </button>
           <button type="button" id="mapGpsSetup" data-perm="gps" hidden>
             Ativar GPS
@@ -112,17 +112,6 @@
             >© OpenStreetMap contributors</small
           >
         </section>
-        <nav class="favorites" aria-label="Destinos favoritos">
-          <button class="panel" data-favorite="home">
-            <i data-icon="house"></i><span>Casa</span>
-          </button>
-          <button class="panel" data-favorite="work">
-            <i data-icon="navigation"></i><span>Trabalho</span>
-          </button>
-          <button class="panel" data-page="addresses">
-            <i data-icon="map"></i><span>Outros endereços</span>
-          </button>
-        </nav>
         <div class="shortcuts">
           <button data-open="waze">
             <span class="shortcut-icon"><b>W</b><img alt="" hidden /></span>
@@ -181,15 +170,17 @@
           <span class="settings-label">Configurações</span>
         </button>
       </nav>
-      <div class="volume-controls" role="group" aria-label="Volume de mídia">
-        <button type="button" data-volume="-" aria-label="Diminuir volume">
-          −
+      <nav class="favorites" aria-label="Destinos favoritos">
+        <button class="panel" data-favorite="home">
+          <i data-icon="house"></i><span>Casa</span>
         </button>
-        <span id="volume" role="status" aria-label="Nível do volume">—</span>
-        <button type="button" data-volume="+" aria-label="Aumentar volume">
-          +
+        <button class="panel" data-favorite="work">
+          <i data-icon="navigation"></i><span>Trabalho</span>
         </button>
-      </div>
+        <button class="panel" data-page="addresses">
+          <i data-icon="map"></i><span>Outros endereços</span>
+        </button>
+      </nav>
     </footer>
     <script src="offline-map.js"></script>
     <script src="app.js"></script>

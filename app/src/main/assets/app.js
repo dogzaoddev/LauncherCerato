@@ -48,7 +48,8 @@ let state = {
   tab = "Navegação",
   lastSettings = "",
   historyData,
-  previousTrack = "";
+  previousTrack = "",
+  lastMapSetup = "";
 function icon(button, name) {
   if (button.dataset.drawn === name) return;
   const img = el("img");
@@ -124,11 +125,6 @@ function update(s) {
   set("car", s.car);
   set("street", s.street || "");
   set("speed", s.speed == null ? "—" : s.speed);
-  set("volume", s.volume == null ? "—" : s.volume);
-  document.querySelector('[data-volume="-"]').disabled =
-    !s.volumeFixed && Number.isFinite(s.volumeMin) && s.volume <= s.volumeMin;
-  document.querySelector('[data-volume="+"]').disabled =
-    !s.volumeFixed && Number.isFinite(s.volumeMax) && s.volume >= s.volumeMax;
   set("title", m.title || "Spotify");
   set(
     "artist",
@@ -192,6 +188,7 @@ function update(s) {
   set("navLabel", s.maps ? "Abrir Google Maps ›" : "Abrir Waze ›");
   updateLocalMap(s);
   if (page === "weather") renderWeather();
+  if (page === "mapSetup") renderMapSetup();
   if (page === "settings") {
     const signature = JSON.stringify([
       s.maps,
@@ -238,6 +235,7 @@ const headings = {
   oil: "Troca de óleo",
   history: "Histórico de viagens",
   weather: "Clima",
+  mapSetup: "Mapas da dashboard",
   settings: "Configurações",
   vehicle: "Veículo",
   favorites: "Destinos favoritos",
@@ -247,6 +245,7 @@ const headings = {
 function openPage(p) {
   if (p !== "dash" && !headings[p]) return;
   page = p;
+  if (p === "mapSetup") lastMapSetup = "";
   $("content").classList.toggle("settings-layout", p === "settings");
   $("dash").hidden = p !== "dash";
   $("detail").hidden = p === "dash";
@@ -261,6 +260,7 @@ function openPage(p) {
     action("history");
   }
   if (p === "weather") renderWeather();
+  if (p === "mapSetup") renderMapSetup();
   if (p === "vehicle") vehicleForm();
   if (p === "settings") renderSettings();
   if (p === "favorites") favoritesForm();
@@ -527,6 +527,69 @@ function renderWeather() {
     box.append(el("p", "A previsão é consultada com sinal de GPS e internet."));
   box.append(el("small", "Dados meteorológicos · Open-Meteo"));
 }
+function renderMapSetup() {
+  const signature = JSON.stringify([
+    state.mapRegions,
+    state.mapRegion,
+    state.offlineMap,
+    state.offlineMapError,
+  ]);
+  if (lastMapSetup === signature) return;
+  lastMapSetup = signature;
+  $("content").textContent = "";
+  const box = surface();
+  const region = el("select");
+  region.setAttribute("aria-label", "Região do mapa offline");
+  for (const entry of state.mapRegions || []) {
+    region.append(
+      new Option(
+        entry.name + (entry.status === "ready" ? " · baixado" : ""),
+        entry.id,
+      ),
+    );
+  }
+  if (state.mapRegion) region.value = state.mapRegion.id;
+  region.onchange = () => action("mapRegion", region.value);
+  row(box, "Brasil · Rio Grande do Sul", region);
+  const busy = state.offlineMap === "downloading";
+  const install = button(
+    busy
+      ? "Preparando mapa…"
+      : state.offlineMap === "ready"
+        ? "Baixar novamente"
+        : "Baixar mapa",
+    () => action("downloadLocalMap"),
+    true,
+  );
+  install.disabled = busy;
+  const status =
+    state.offlineMap === "ready" ? "Disponível offline" : "Salvar na central";
+  row(box, status, install);
+  const importControl = button("Importar arquivo", () =>
+    action("importLocalMap"),
+  );
+  importControl.disabled = busy;
+  row(box, "Arquivo .osm.pbf, .osm, .json ou .geojson", importControl);
+  row(
+    box,
+    "Geofabrik · Região Sul",
+    button("Baixar arquivo Sul", () => action("downloadGeofabrik")),
+  );
+  box.append(
+    el(
+      "p",
+      "Para usar o arquivo Sul, escolha um recorte e importe o .osm.pbf baixado.",
+      "muted",
+    ),
+  );
+  row(
+    box,
+    "Dados do OpenStreetMap",
+    button("Abrir recorte no navegador", () => action("viewLocalMapSource")),
+  );
+  if (state.offlineMapError)
+    box.append(el("p", state.offlineMapError, "muted"));
+}
 function renderSettings() {
   $("content").textContent = "";
   const tabs = el("nav", null, "tabs");
@@ -598,10 +661,8 @@ function renderSettings() {
     ]);
     row(
       box,
-      "Mapa da dashboard · Paranhana",
-      button(state.offlineMap === "ready" ? "Baixado" : "Baixar mapa", () =>
-        action("downloadLocalMap"),
-      ),
+      "Mapa da dashboard",
+      button("Regiões e arquivos", () => openPage("mapSetup")),
     );
     row(
       box,
@@ -701,11 +762,10 @@ document.addEventListener("click", (e) => {
         .focus();
     }
   } else if (d.page) openPage(d.page);
-  else if (d.act) action(d.act, d.mapReplace || "");
+  else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);
   else if (d.perm) action("permission", d.perm);
-  else if (d.volume) action("volume", d.volume);
 });
 $("play").onclick = () =>
   state.media.title

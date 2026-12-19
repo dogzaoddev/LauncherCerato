@@ -67,8 +67,10 @@ A dashboard dá retorno visual ao toque e anima trocas de faixa e a entrada das 
 
 ## Mapa offline da dashboard
 
-Na primeira vez, conecte a central à internet e toque em **Baixar mapa** no cartão do Vale do Paranhana. O Cerato salva na central as ruas e os rios de uma área que inclui Três Coroas, Igrejinha e Taquara. Com o GPS da central ativo, a seta acompanha as leituras mesmo sem internet. O contorno da área vai de 29,675° S a 29,465° S e de 50,885° O a 50,715° O.
+No cartão de GPS, toque em **Configurar mapa**. Em **Brasil · Rio Grande do Sul**, escolha Vale do Paranhana, Três Coroas, Igrejinha ou Taquara e toque em **Baixar mapa**. O Cerato salva as ruas e os rios da região na central para usar sem internet.
 
-O cartão indica quando aguarda sinal ou quando o carro sai da área salva. Ao tocar no mapa, abre o navegador escolhido no Cerato. As rotas e as instruções são fornecidas pelo Waze ou pelo Google Maps. Para navegar offline pelo Google Maps, faça também o download da área dentro do Maps.
+Você também pode usar **Baixar arquivo Sul** para abrir o download da Geofabrik no navegador. Depois que o download terminar, escolha o recorte e toque em **Importar arquivo** para selecionar `sul-latest.osm.pbf` em Downloads. O Cerato guarda os dados do recorte escolhido. A importação percorre o arquivo da região Sul e pode levar alguns minutos. [Geofabrik](https://download.geofabrik.de/south-america/brazil/)
 
-Dados cartográficos © colaboradores do OpenStreetMap, licenciados sob a ODbL. O recorte vem da API Overpass. [OpenStreetMap e licença](https://www.openstreetmap.org/copyright)
+A seta acompanha o GPS da central e o cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
+
+Dados cartográficos © colaboradores do OpenStreetMap, licenciados sob a ODbL. [OpenStreetMap e licença](https://www.openstreetmap.org/copyright)

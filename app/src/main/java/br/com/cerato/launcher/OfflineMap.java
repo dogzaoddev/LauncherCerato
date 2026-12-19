@@ -1,6 +1,7 @@
 package br.com.cerato.launcher;
 
 import android.content.Context;
+import android.net.Uri;
 import android.util.Log;
 import android.webkit.WebResourceResponse;
 import java.io.*;
@@ -14,103 +15,181 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class OfflineMap {
-  private static final ExecutorService DOWNLOADS = Executors.newSingleThreadExecutor();
-  private static final long MAX_BYTES = 16L * 1024 * 1024;
-  // Três Coroas, Igrejinha and Taquara in the Vale do Paranhana.
-  private static final String AREA = "-29.675,-50.885,-29.465,-50.715";
-  private static final String QUERY =
-      "[out:json][timeout:35][bbox:"
-          + AREA
-          + "];(way[highway~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"];way[waterway=river];);out"
-          + " geom("
-          + AREA
-          + ");";
-  private static volatile String downloadStatus = "";
-  private final File mapFile;
+  private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+  private static final String[] ENDPOINTS = {
+    "https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"
+  };
+  private static final String HIGHWAYS =
+      "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link";
+  private static volatile MapRegion activeRegion;
+  private static volatile MapRegion failedRegion;
+  private static volatile String errorMessage = "";
+  private final Context context;
 
   OfflineMap(Context context) {
-    mapFile = new File(context.getFilesDir(), "paranhana-osm-v1.json");
+    this.context = context.getApplicationContext();
   }
 
-  String status() {
-    if ("downloading".equals(downloadStatus)) return downloadStatus;
-    if (mapFile.isFile()) return "ready";
-    return downloadStatus.isEmpty() ? "missing" : downloadStatus;
+  private File file(MapRegion region) {
+    return new File(context.getFilesDir(), region.id + "-osm-v1.json");
+  }
+
+  String status(MapRegion region) {
+    if (activeRegion == region) return "downloading";
+    if (file(region).isFile()) return "ready";
+    return failedRegion == region ? "error" : "missing";
+  }
+
+  String error(MapRegion region) {
+    return failedRegion == region ? errorMessage : "";
+  }
+
+  long revision(MapRegion region) {
+    return file(region).lastModified();
   }
 
   WebResourceResponse response(String path) {
-    if (!"paranhana.json".equals(path)) return null;
+    if (!path.endsWith(".json")) return null;
+    MapRegion region = MapRegion.find(path.substring(0, path.length() - 5));
+    if (region == null) return null;
     try {
-      return new WebResourceResponse("application/json", "utf-8", new FileInputStream(mapFile));
+      return new WebResourceResponse(
+          "application/json", "utf-8", new FileInputStream(file(region)));
     } catch (FileNotFoundException ignored) {
       return null;
     }
   }
 
-  void download(boolean replace) {
-    synchronized (OfflineMap.class) {
-      if ((mapFile.isFile() && !replace) || "downloading".equals(downloadStatus)) return;
-      downloadStatus = "downloading";
-    }
-    DOWNLOADS.execute(this::fetch);
+  static String browserUrl(MapRegion region) {
+    return ENDPOINTS[0] + "?data=" + Uri.encode(query(region.bounds(region.south, region.north)));
   }
 
-  private void fetch() {
-    File partial = new File(mapFile.getParentFile(), mapFile.getName() + ".part");
-    HttpURLConnection connection = null;
+  boolean download(MapRegion region) {
+    return start(
+        region,
+        () -> {
+          JSONArray segments = new JSONArray();
+          for (String bounds : region.downloadAreas()) {
+            JSONArray pack = fetch(bounds);
+            for (int i = 0; i < pack.length(); i++) segments.put(pack.get(i));
+          }
+          return segments;
+        },
+        false);
+  }
+
+  boolean importFile(MapRegion region, Uri uri) {
+    return start(
+        region,
+        () -> {
+          try (InputStream input = context.getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new IOException("Arquivo indisponível.");
+            return MapFile.read(input, region);
+          }
+        },
+        true);
+  }
+
+  private interface Reader {
+    JSONArray read() throws Exception;
+  }
+
+  private boolean start(MapRegion region, Reader reader, boolean imported) {
+    synchronized (OfflineMap.class) {
+      if (activeRegion != null) return false;
+      activeRegion = region;
+      failedRegion = null;
+    }
+    WORKER.execute(
+        () -> {
+          try {
+            JSONArray features = MapFile.forRegion(reader.read(), region);
+            save(region, new JSONObject().put("elements", features));
+          } catch (Exception error) {
+            Log.w("CeratoMap", "Erro no mapa de " + region.id, error);
+            errorMessage =
+                imported
+                    ? "Confira o formato e se o arquivo contém ruas da região escolhida."
+                    : "Servidor indisponível ou recorte incompleto. Tente novamente ou importe um"
+                          + " arquivo.";
+            failedRegion = region;
+          } finally {
+            activeRegion = null;
+          }
+        });
+    return true;
+  }
+
+  private void save(MapRegion region, JSONObject map) throws IOException {
+    File destination = file(region);
+    File partial = new File(context.getFilesDir(), destination.getName() + ".part");
     try {
-      String request =
-          "https://overpass-api.de/api/interpreter?data="
-              + URLEncoder.encode(QUERY, StandardCharsets.UTF_8.name());
-      connection = (HttpURLConnection) new URL(request).openConnection();
-      connection.setInstanceFollowRedirects(false);
-      connection.setConnectTimeout(15000);
-      connection.setReadTimeout(60000);
-      connection.setRequestProperty(
-          "User-Agent", "LauncherCerato (github.com/dogzaoddev/LauncherCerato)");
-      connection.setRequestProperty("Accept", "application/json");
-      if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-        throw new IOException("Overpass HTTP " + connection.getResponseCode());
-      }
-      ByteArrayOutputStream data = new ByteArrayOutputStream();
-      try (InputStream input = connection.getInputStream()) {
-        byte[] buffer = new byte[16384];
-        for (int count; (count = input.read(buffer)) != -1; ) {
-          if (data.size() + count > MAX_BYTES) throw new IOException("Recorte excedeu o limite");
-          data.write(buffer, 0, count);
-        }
-      }
-      JSONObject result = new JSONObject(data.toString(StandardCharsets.UTF_8.name()));
-      JSONArray features = result.getJSONArray("elements");
-      if (result.has("remark") || !hasRoadGeometry(features)) {
-        throw new IOException("Recorte vazio ou incompleto");
-      }
       try (FileOutputStream output = new FileOutputStream(partial)) {
-        data.writeTo(output);
+        output.write(map.toString().getBytes(StandardCharsets.UTF_8));
         output.getFD().sync();
       }
-      if (!partial.renameTo(mapFile)) throw new IOException("Não foi possível salvar o recorte");
-      downloadStatus = "";
-    } catch (Exception error) {
-      Log.w("CeratoMap", "Não foi possível baixar o mapa do Paranhana", error);
-      downloadStatus = "error";
+      if (!partial.renameTo(destination)) throw new IOException("Não foi possível salvar o mapa.");
     } finally {
-      if (connection != null) connection.disconnect();
       if (partial.exists()) partial.delete();
     }
   }
 
-  private static boolean hasRoadGeometry(JSONArray features) {
-    for (int i = 0; i < features.length(); i++) {
-      JSONObject way = features.optJSONObject(i);
-      if (way == null) continue;
-      JSONObject tags = way.optJSONObject("tags");
-      JSONArray geometry = way.optJSONArray("geometry");
-      if (tags == null || !tags.has("highway") || geometry == null) continue;
-      for (int j = 1; j < geometry.length(); j++) {
-        if (geometry.optJSONObject(j - 1) != null && geometry.optJSONObject(j) != null) return true;
+  private static String query(String bounds) {
+    return "[out:json][timeout:25];(way[highway~\"^("
+        + HIGHWAYS
+        + ")$\"]("
+        + bounds
+        + ");way[waterway=river]("
+        + bounds
+        + "););out geom("
+        + bounds
+        + ");";
+  }
+
+  private static JSONArray fetch(String bounds) throws Exception {
+    Exception last = null;
+    for (int i = 0; i < ENDPOINTS.length; i++) {
+      try {
+        return request(ENDPOINTS[i], query(bounds), i == 0);
+      } catch (Exception error) {
+        Log.w("CeratoMap", "Servidor Overpass " + ENDPOINTS[i], error);
+        last = error;
       }
     }
-    return false;
+    throw new IOException("Nenhum servidor entregou o mapa.", last);
+  }
+
+  private static JSONArray request(String endpoint, String query, boolean post) throws Exception {
+    String form = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8.name());
+    URL url = new URL(post ? endpoint : endpoint + "?" + form);
+    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+    try {
+      connection.setInstanceFollowRedirects(false);
+      connection.setConnectTimeout(9000);
+      connection.setReadTimeout(35000);
+      connection.setRequestProperty(
+          "User-Agent", "LauncherCerato (github.com/dogzaoddev/LauncherCerato)");
+      connection.setRequestProperty("Accept", "application/json");
+      if (post) {
+        byte[] body = form.getBytes(StandardCharsets.UTF_8);
+        connection.setRequestMethod("POST");
+        connection.setDoOutput(true);
+        connection.setRequestProperty(
+            "Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+        connection.setFixedLengthStreamingMode(body.length);
+        try (OutputStream output = connection.getOutputStream()) {
+          output.write(body);
+        }
+      }
+      int code = connection.getResponseCode();
+      if (code != HttpURLConnection.HTTP_OK) throw new IOException("Overpass HTTP " + code);
+      try (InputStream input = connection.getInputStream()) {
+        JSONArray map = MapFile.read(input, null);
+        if (map.length() == 0) throw new IOException("Recorte vazio.");
+        return map;
+      }
+    } finally {
+      connection.disconnect();
+    }
   }
 }
