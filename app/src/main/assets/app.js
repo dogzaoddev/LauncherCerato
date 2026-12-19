@@ -189,13 +189,15 @@ function update(s) {
           })
         : "Máx " + s.high + "° · Mín " + s.low + "°",
   );
-  set("navLabel", (s.maps ? "Maps" : "Waze") + " de fundo");
+  set("navLabel", s.maps ? "Abrir Google Maps ›" : "Abrir Waze ›");
+  updateLocalMap(s);
   if (page === "weather") renderWeather();
   if (page === "settings") {
     const signature = JSON.stringify([
       s.maps,
       s.mapsOverlayRight,
       s.wazeOverlayRight,
+      s.offlineMap,
       s.autoNav,
       s.tracking,
       s.tabSpeed,
@@ -596,6 +598,13 @@ function renderSettings() {
     ]);
     row(
       box,
+      "Mapa da dashboard · Paranhana",
+      button(state.offlineMap === "ready" ? "Baixado" : "Baixar mapa", () =>
+        action("downloadLocalMap"),
+      ),
+    );
+    row(
+      box,
       "Mapas offline",
       button("Como baixar", () => action("offlineMaps")),
     );
@@ -692,7 +701,7 @@ document.addEventListener("click", (e) => {
         .focus();
     }
   } else if (d.page) openPage(d.page);
-  else if (d.act) action(d.act);
+  else if (d.act) action(d.act, d.mapReplace || "");
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);
   else if (d.perm) action("permission", d.perm);

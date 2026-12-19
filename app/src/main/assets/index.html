@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      content="default-src 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'"
     />
     <title>Cerato</title>
     <link rel="stylesheet" href="style.css" />
@@ -80,13 +80,38 @@
             ><span id="range">Aguardando clima</span>
           </button>
         </div>
-        <button class="map-banner panel" data-act="navigate">
-          <i class="map-art"></i><i class="map-badge" data-icon="map"></i
-          ><span
-            ><b id="navLabel">Maps de fundo</b
-            ><small>Mapa em tela cheia com estes cartões por cima</small></span
-          ><i class="arrow" data-icon="arrow-right"></i>
-        </button>
+        <section
+          class="local-map panel"
+          aria-label="Mapa offline do Vale do Paranhana"
+        >
+          <canvas id="localMapCanvas" aria-hidden="true"></canvas>
+          <button
+            class="map-banner"
+            data-act="navigate"
+            aria-labelledby="navLabel"
+          >
+            <span class="map-summary">
+              <small>VALE DO PARANHANA</small>
+              <b id="mapStatus">Mapa offline</b>
+              <small id="localMapStreet" hidden></small>
+              <span id="navLabel">Abrir Google Maps ›</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            id="downloadLocalMap"
+            data-act="downloadLocalMap"
+            hidden
+          >
+            Baixar mapa
+          </button>
+          <button type="button" id="mapGpsSetup" data-perm="gps" hidden>
+            Ativar GPS
+          </button>
+          <small class="map-credit" id="mapCredit" hidden
+            >© OpenStreetMap contributors</small
+          >
+        </section>
         <nav class="favorites" aria-label="Destinos favoritos">
           <button class="panel" data-favorite="home">
             <i data-icon="house"></i><span>Casa</span>
@@ -166,6 +191,7 @@
         </button>
       </div>
     </footer>
+    <script src="offline-map.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
   private final Updates updates = new Updates(this);
   private SharedPreferences prefs;
   private SavedAddresses addresses;
+  private OfflineMap offlineMap;
   private boolean active, loaded, autoNav;
   private final Runnable checkDashboard =
       () -> {
@@ -62,6 +63,7 @@ public class MainActivity extends Activity {
       prefs.edit().putBoolean("maps", true).putBoolean("mapsDefaultApplied", true).apply();
     }
     addresses = new SavedAddresses(prefs);
+    offlineMap = new OfflineMap(this);
     autoNav =
         state == null
             && prefs.getBoolean("autoNav", false)
@@ -80,6 +82,7 @@ public class MainActivity extends Activity {
     WebViewAssetLoader assets =
         new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/offline-map/", offlineMap::response)
             .build();
     web.setWebViewClient(
         new WebViewClient() {
@@ -242,8 +245,18 @@ public class MainActivity extends Activity {
           .put("today", db.number("SELECT SUM(meters)/1000 FROM trips WHERE day=?", day))
           .put("trips", db.number("SELECT COUNT(*) FROM trips WHERE day=?", day))
           .put("media", MediaAccess.snapshot(this));
+      s.put("offlineMap", offlineMap.status());
       Location l = DriveService.fix;
       if (DriveService.fresh()) {
+        JSONObject position =
+            new JSONObject()
+                .put("lat", l.getLatitude())
+                .put("lon", l.getLongitude())
+                .put("accuracy", l.getAccuracy())
+                .put("fix", l.getElapsedRealtimeNanos() / 1_000_000);
+        if (l.hasBearing()) position.put("bearing", l.getBearing());
+        if (l.hasSpeed()) position.put("speed", l.getSpeed());
+        s.put("mapPosition", position);
         if (l.hasSpeed()) s.put("speed", Math.round(l.getSpeed() * 3.6));
         if (System.currentTimeMillis() - prefs.getLong("streetTime", 0) < 300000)
           s.put("street", prefs.getString("street", ""));
@@ -352,6 +365,9 @@ public class MainActivity extends Activity {
         editor.apply();
         toast("Destinos salvos");
         web.evaluateJavascript("openPage('dash')", null);
+        break;
+      case "downloadLocalMap":
+        offlineMap.download("replace".equals(value));
         break;
       case "offlineMaps":
         new AlertDialog.Builder(this)

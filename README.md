@@ -64,3 +64,11 @@ Na dashboard, toque em **Usar como tela inicial** e confirme **Cerato** no selet
 ## Movimento da interface
 
 A dashboard dá retorno visual ao toque e anima trocas de faixa e a entrada das telas internas. No navegador, **Esconder** e **Mostrar** deslocam os cartões na direção da borda escolhida e dissolvem o degradê. Em **Configurações → Inicialização → Movimento**, escolha **Reduzido** para usar as transições instantâneas. O app também respeita a desativação de animações do Android.
+
+## Mapa offline da dashboard
+
+Na primeira vez, conecte a central à internet e toque em **Baixar mapa** no cartão do Vale do Paranhana. O Cerato salva na central as ruas e os rios de uma área que inclui Três Coroas, Igrejinha e Taquara. Com o GPS da central ativo, a seta acompanha as leituras mesmo sem internet. O contorno da área vai de 29,675° S a 29,465° S e de 50,885° O a 50,715° O.
+
+O cartão indica quando aguarda sinal ou quando o carro sai da área salva. Ao tocar no mapa, abre o navegador escolhido no Cerato. As rotas e as instruções são fornecidas pelo Waze ou pelo Google Maps. Para navegar offline pelo Google Maps, faça também o download da área dentro do Maps.
+
+Dados cartográficos © colaboradores do OpenStreetMap, licenciados sob a ODbL. O recorte vem da API Overpass. [OpenStreetMap e licença](https://www.openstreetmap.org/copyright)
