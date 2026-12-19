@@ -93,6 +93,11 @@ const updateLocalMap = (() => {
   let movement = null;
   let frameId = 0;
   let reducedMotion = false;
+  const defaultMapSpan = 490;
+  const drivingSpans = [390, 670, 1100];
+  let mapSpan = defaultMapSpan;
+  let zoomBand = -1;
+  let zoom = null;
 
   function project(lat, lon) {
     return {
@@ -317,6 +322,28 @@ const updateLocalMap = (() => {
     requestDraw();
   }
 
+  function updateZoom(point) {
+    if (!withinArea(point) || !Number.isFinite(point.speed) || point.speed < 0)
+      return;
+    const kmh = point.speed * 3.6;
+    // Separate entry and exit speeds keep GPS jitter from switching bands.
+    const band =
+      kmh >= 82 || (zoomBand === 2 && kmh >= 72)
+        ? 2
+        : kmh >= 45 || (zoomBand >= 1 && kmh >= 36)
+          ? 1
+          : 0;
+    if (band === zoomBand) return;
+    zoomBand = band;
+    const target = drivingSpans[band];
+    if (reducedMotion) {
+      mapSpan = target;
+      zoom = null;
+    } else {
+      zoom = { start: performance.now(), from: mapSpan, to: target };
+    }
+  }
+
   function mix(a, b, progress) {
     return a + (b - a) * progress;
   }
@@ -346,6 +373,13 @@ const updateLocalMap = (() => {
       if (progress >= 1) movement = null;
       else requestDraw();
     }
+    if (zoom) {
+      const progress = Math.max(0, Math.min(1, (time - zoom.start) / 1100));
+      const eased = progress * progress * (3 - 2 * progress);
+      mapSpan = mix(zoom.from, zoom.to, eased);
+      if (progress >= 1) zoom = null;
+      else requestDraw();
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(w * dpr);
     const pixelHeight = Math.round(h * dpr);
@@ -360,7 +394,7 @@ const updateLocalMap = (() => {
     ctx.fillStyle = land;
     ctx.fillRect(0, 0, w, h);
     if (!features) return;
-    const scale = h / 490;
+    const scale = h / mapSpan;
     const offsetX = w * 0.69 - camera.x * scale;
     const offsetY = h * 0.53 - camera.y * scale;
     const left = -offsetX / scale,
@@ -428,6 +462,9 @@ const updateLocalMap = (() => {
       lastFix = null;
       movement = null;
       loadFailed = false;
+      mapSpan = defaultMapSpan;
+      zoomBand = -1;
+      zoom = null;
       camera = { x: 0, y: 0 };
       if (newPhase === "ready") loadMap();
     }
@@ -443,10 +480,17 @@ const updateLocalMap = (() => {
       camera = movement.toCamera;
       movement = null;
     }
+    if (reducedMotion && zoom) {
+      mapSpan = zoom.to;
+      zoom = null;
+    }
     fix = state.mapPosition || null;
     gpsSetup.hidden = phase !== "ready" || state.gps || loadFailed;
     updateStatus();
-    if (features && (fix || marker)) updatePosition(fix);
+    if (features) {
+      if (fix || marker) updatePosition(fix);
+      updateZoom(fix);
+    }
     requestDraw();
   };
 })();

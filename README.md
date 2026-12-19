@@ -75,6 +75,6 @@ Em **Outras opções**, **Baixar e importar Sul** busca o arquivo da Geofabrik p
 
 Durante o download, **Ver progresso** no cartão mostra a etapa, os dados recebidos e o tempo decorrido. Com o tamanho informado pelo servidor, também aparecem a porcentagem e, após as primeiras leituras, uma estimativa de duração. Para atualizar o aplicativo, toque em **Atualizar app** no topo da dashboard.
 
-A seta acompanha o GPS da central e o cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
+A seta acompanha o GPS da central. O mapa aproxima em baixa velocidade e abre a visão na estrada, usando a velocidade do GPS. O cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
 
 Dados cartográficos © colaboradores do OpenStreetMap, licenciados sob a ODbL. [OpenStreetMap e licença](https://www.openstreetmap.org/copyright)
