@@ -67,11 +67,13 @@ A dashboard dá retorno visual ao toque e anima trocas de faixa e a entrada das 
 
 ## Mapa offline da dashboard
 
-No cartão de GPS, toque em **Configurar mapa**. Em **Brasil · Rio Grande do Sul**, escolha Vale do Paranhana, Três Coroas, Igrejinha ou Taquara e toque em **Baixar mapa**. O Cerato salva as ruas e os rios da região na central para usar sem internet.
+No cartão de GPS, toque em **Configurar mapa**. Em **Região do mapa**, escolha Vale do Paranhana, Três Coroas, Igrejinha ou Taquara e toque em **Baixar mapa**. O Cerato salva as ruas e os rios da região na central para usar sem internet.
 
-Se você já tem `sul-latest.osm.pbf`, escolha o recorte e toque em **Procurar em Downloads**. Em centrais sem seletor de arquivos, o Android pode solicitar **Acesso a todos os arquivos** para o Cerato abrir Downloads. **Importar arquivo** também aceita arquivos de outras pastas quando há um seletor compatível.
+Se você já tem `sul-latest.osm.pbf`, escolha o recorte e toque em **Importar arquivo**. A opção **Procurar em Downloads** também fica em **Outras opções**. Em centrais sem seletor de arquivos, o Android pode solicitar **Acesso a todos os arquivos** para o Cerato abrir Downloads. **Importar arquivo** também aceita arquivos de outras pastas quando há um seletor compatível.
 
-**Baixar e importar Sul** busca o arquivo da Geofabrik pelo próprio Cerato e guarda o recorte escolhido. Se o arquivo já estiver acessível em Downloads ou tiver sido baixado pelo Cerato, o app pode reaproveitá-lo. O arquivo Sul é grande e a importação pode demorar. [Geofabrik](https://download.geofabrik.de/south-america/brazil/)
+Em **Outras opções**, **Baixar e importar Sul** busca o arquivo da Geofabrik pelo próprio Cerato e guarda o recorte escolhido. Se o arquivo já estiver acessível em Downloads ou tiver sido baixado pelo Cerato, o app pode reaproveitá-lo. O arquivo Sul é grande e a importação pode demorar. [Geofabrik](https://download.geofabrik.de/south-america/brazil/)
+
+Durante o download, **Ver progresso** no cartão mostra a etapa, os dados recebidos e o tempo decorrido. Com o tamanho informado pelo servidor, também aparecem a porcentagem e, após as primeiras leituras, uma estimativa de duração. Para atualizar o aplicativo, toque em **Atualizar app** no topo da dashboard.
 
 A seta acompanha o GPS da central e o cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
 

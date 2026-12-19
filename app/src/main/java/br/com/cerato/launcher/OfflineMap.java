@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 final class OfflineMap {
@@ -29,7 +30,21 @@ final class OfflineMap {
   private static volatile MapRegion activeRegion;
   private static volatile MapRegion failedRegion;
   private static volatile String errorMessage = "";
-  private static volatile String progress = "";
+  private static volatile Transfer transfer;
+  private static volatile long startedAt;
+
+  private static final class Transfer {
+    final String stage;
+    final long total;
+    final long startedAt = System.nanoTime();
+    volatile long bytes;
+
+    Transfer(String stage, long total) {
+      this.stage = stage;
+      this.total = total;
+    }
+  }
+
   private final Context context;
 
   OfflineMap(Context context) {
@@ -50,8 +65,40 @@ final class OfflineMap {
     return failedRegion == region ? errorMessage : "";
   }
 
-  String progress(MapRegion region) {
-    return activeRegion == region ? progress : "";
+  JSONObject progress(MapRegion region) throws JSONException {
+    Transfer current = transfer;
+    if (activeRegion != region || current == null) return null;
+    long now = System.nanoTime();
+    return new JSONObject()
+        .put("stage", current.stage)
+        .put("bytes", current.bytes)
+        .put("total", current.total)
+        .put("seconds", (now - startedAt) / 1_000_000_000L)
+        .put("stageSeconds", (now - current.startedAt) / 1_000_000_000L);
+  }
+
+  private static void stage(String message) {
+    transfer = new Transfer(message, -1);
+  }
+
+  private static InputStream measured(InputStream source, String stage, long total) {
+    Transfer current = new Transfer(stage, total);
+    transfer = current;
+    return new FilterInputStream(source) {
+      @Override
+      public int read() throws IOException {
+        int value = in.read();
+        if (value >= 0) current.bytes++;
+        return value;
+      }
+
+      @Override
+      public int read(byte[] bytes, int offset, int length) throws IOException {
+        int count = in.read(bytes, offset, length);
+        if (count > 0) current.bytes += count;
+        return count;
+      }
+    };
   }
 
   long revision(MapRegion region) {
@@ -113,8 +160,9 @@ final class OfflineMap {
           JSONArray segments = new JSONArray();
           String[] areas = region.downloadAreas();
           for (int index = 0; index < areas.length; index++) {
-            progress = "Baixando recorte " + (index + 1) + " de " + areas.length + "…";
-            JSONArray pack = fetch(areas[index]);
+            String part =
+                areas.length == 1 ? "mapa" : "parte " + (index + 1) + " de " + areas.length;
+            JSONArray pack = fetch(areas[index], part);
             for (int i = 0; i < pack.length(); i++) segments.put(pack.get(i));
           }
           return segments;
@@ -133,9 +181,9 @@ final class OfflineMap {
           File partial = new File(context.getFilesDir(), cached.getName() + ".part");
           try {
             fetchSouth(partial);
-            progress = "Lendo as ruas do arquivo Sul…";
             JSONArray map;
-            try (InputStream input = new FileInputStream(partial)) {
+            try (InputStream input =
+                measured(new FileInputStream(partial), "Lendo arquivo Sul", partial.length())) {
               map = MapFile.forRegion(MapFile.read(input, region), region);
             }
             if (!partial.renameTo(cached)) throw new IOException("Falha ao guardar o arquivo Sul.");
@@ -158,7 +206,8 @@ final class OfflineMap {
                   ? new FileInputStream(uri.getPath())
                   : context.getContentResolver().openInputStream(uri)) {
             if (input == null) throw new IOException("Arquivo indisponível.");
-            return MapFile.read(input, region);
+            long size = "file".equals(uri.getScheme()) ? new File(uri.getPath()).length() : -1;
+            return MapFile.read(measured(input, "Lendo arquivo da central", size), region);
           }
         });
   }
@@ -176,17 +225,13 @@ final class OfflineMap {
       if (total > partial.getParentFile().getUsableSpace())
         throw new IOException("Espaço insuficiente na central.");
       long downloaded = 0;
-      try (InputStream input = connection.getInputStream();
+      try (InputStream input =
+              measured(connection.getInputStream(), "Baixando arquivo Sul", total);
           OutputStream output = new FileOutputStream(partial)) {
         byte[] buffer = new byte[65536];
         for (int count; (count = input.read(buffer)) != -1; ) {
           output.write(buffer, 0, count);
           downloaded += count;
-          progress =
-              "Baixando Sul · "
-                  + downloaded / 1048576
-                  + " MB"
-                  + (total > 0 ? " de " + total / 1048576 + " MB" : "");
         }
       }
       if (total > 0 && downloaded != total) throw new IOException("Arquivo Sul incompleto.");
@@ -202,15 +247,18 @@ final class OfflineMap {
   private boolean start(MapRegion region, String initial, String failure, Reader reader) {
     synchronized (OfflineMap.class) {
       if (activeRegion != null) return false;
-      progress = initial;
+      startedAt = System.nanoTime();
+      stage(initial);
       activeRegion = region;
       failedRegion = null;
     }
     WORKER.execute(
         () -> {
           try {
-            JSONArray features = MapFile.forRegion(reader.read(), region);
-            progress = "Salvando o mapa na central…";
+            JSONArray source = reader.read();
+            stage("Preparando as ruas do mapa");
+            JSONArray features = MapFile.forRegion(source, region);
+            stage("Salvando na central");
             save(region, new JSONObject().put("elements", features));
           } catch (Exception error) {
             Log.w("CeratoMap", "Erro no mapa de " + region.id, error);
@@ -253,17 +301,21 @@ final class OfflineMap {
         + ");";
   }
 
-  private static JSONArray fetch(String bounds) throws Exception {
+  private static JSONArray fetch(String bounds, String part) throws Exception {
     Exception last = null;
     String query = query(bounds);
-    for (String endpoint : ENDPOINTS) {
+    for (int index = 0; index < ENDPOINTS.length; index++) {
+      String endpoint = ENDPOINTS[index];
+      String server = index == 0 ? "Aguardando servidor" : "Tentando outro servidor";
+      stage(server + " · " + part);
       try {
-        return request(endpoint, query, false);
+        return request(endpoint, query, false, part);
       } catch (HttpStatus error) {
         last = error;
         if (error.code == 400 || error.code == 405 || error.code == 406 || error.code == 414) {
           try {
-            return request(endpoint, query, true);
+            stage("Reconectando · " + part);
+            return request(endpoint, query, true, part);
           } catch (Exception postError) {
             last = postError;
           }
@@ -285,7 +337,8 @@ final class OfflineMap {
     }
   }
 
-  private static JSONArray request(String endpoint, String query, boolean post) throws Exception {
+  private static JSONArray request(String endpoint, String query, boolean post, String part)
+      throws Exception {
     String form = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8.name());
     URL url = new URL(post ? endpoint : endpoint + "?" + form);
     HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -309,7 +362,10 @@ final class OfflineMap {
       }
       int code = connection.getResponseCode();
       if (code != HttpURLConnection.HTTP_OK) throw new HttpStatus(code);
-      try (InputStream input = connection.getInputStream()) {
+      long total = connection.getContentLengthLong();
+      String encoding = connection.getContentEncoding();
+      if (encoding != null && !"identity".equalsIgnoreCase(encoding)) total = -1;
+      try (InputStream input = measured(connection.getInputStream(), "Baixando " + part, total)) {
         JSONArray map = MapFile.read(input, null);
         if (map.length() == 0) throw new IOException("Recorte vazio.");
         return map;

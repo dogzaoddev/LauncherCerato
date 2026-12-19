@@ -81,7 +81,14 @@ header {
   position: relative;
   font-size: 0.92rem;
 }
-#chooseHome {
+.header-actions {
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  gap: 0.75em;
+}
+#chooseHome,
+#checkUpdate {
   padding: 0.25em 0.7em;
   min-height: 5vh;
   border: 1px solid #6d3946;
@@ -288,10 +295,9 @@ progress::-webkit-progress-value {
 .stack {
   min-width: 0;
   display: grid;
-  grid-template-rows: minmax(0, 0.92fr) minmax(0, 0.96fr) minmax(
-      0,
-      2.08fr
-    ) minmax(0, 0.78fr);
+  grid-template-rows:
+    minmax(0, 0.92fr) minmax(0, 0.96fr) minmax(0, 2.08fr)
+    minmax(0, 0.78fr);
   grid-gap: var(--gap);
   gap: var(--gap);
 }
@@ -423,6 +429,39 @@ progress::-webkit-progress-value {
   padding: 0.42em 0.65em;
   border-radius: 0.55em;
   font-weight: 600;
+}
+#navLabel[hidden],
+.map-summary .map-transfer[hidden] {
+  display: none;
+}
+.map-transfer {
+  display: grid;
+  gap: 0.35em;
+  margin: 0.85em 0;
+}
+.map-transfer progress {
+  width: 100%;
+  height: 0.55em;
+  accent-color: var(--red);
+}
+.map-transfer small {
+  color: #d0ced2;
+  letter-spacing: 0;
+}
+.map-summary .map-transfer {
+  display: grid;
+  min-width: min(58vw, 15em);
+  margin: 0.35em 0 0;
+  font-size: 0.82rem;
+}
+.map-actions {
+  display: flex;
+  gap: 0.55em;
+  margin: 0.85em 0;
+}
+#mapOptions summary {
+  cursor: pointer;
+  padding: 0.65em 0;
 }
 .map-credit {
   position: absolute;

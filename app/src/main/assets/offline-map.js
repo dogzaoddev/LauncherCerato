@@ -1,5 +1,63 @@
 "use strict";
 
+function createMapProgress() {
+  const box = document.createElement("span");
+  box.className = "map-transfer";
+  for (const tag of ["span", "progress", "small"])
+    box.append(document.createElement(tag));
+  box.children[1].max = 100;
+  box.children[1].setAttribute("aria-label", "Progresso do mapa");
+  return box;
+}
+
+function renderMapProgress(box, transfer) {
+  const { stage, bytes, total, seconds, stageSeconds } = transfer || {};
+  const [label, bar, detail] = box.children;
+  const knownSize = total > 0;
+  const percent = knownSize
+    ? Math.min(100, Math.floor((bytes / total) * 100))
+    : null;
+  const title =
+    (stage || "Iniciando…") + (knownSize ? " · " + percent + "%" : "");
+  if (label.textContent !== title) label.textContent = title;
+  if (knownSize) {
+    if (!bar.hasAttribute("value") || bar.value !== percent)
+      bar.value = percent;
+  } else {
+    bar.removeAttribute("value");
+  }
+  const formatBytes = (value) =>
+    value >= 1048576
+      ? (value / 1048576).toLocaleString("pt-BR", {
+          maximumFractionDigits: 1,
+        }) + " MB"
+      : (value / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) +
+        " KB";
+  const formatTime = (value) =>
+    value < 60
+      ? value + " s"
+      : Math.floor(value / 60) + " min " + (value % 60) + " s";
+
+  const info = [];
+  if (bytes > 0 || knownSize) {
+    info.push(
+      formatBytes(bytes) + (knownSize ? " de " + formatBytes(total) : ""),
+    );
+    const timeLeft = (stageSeconds * (total - bytes)) / bytes;
+    if (
+      knownSize &&
+      bytes > 0 &&
+      bytes < total &&
+      stageSeconds >= 5 &&
+      timeLeft >= 1
+    )
+      info.push("≈ " + formatTime(Math.ceil(timeLeft)) + " restantes");
+  }
+  if (seconds >= 0) info.push(formatTime(seconds) + " decorridos");
+  const message = info.join(" · ");
+  if (detail.textContent !== message) detail.textContent = message;
+}
+
 const updateLocalMap = (() => {
   const canvas = document.getElementById("localMapCanvas");
   const ctx = canvas.getContext("2d");
@@ -7,6 +65,10 @@ const updateLocalMap = (() => {
   const download = document.getElementById("downloadLocalMap");
   const gpsSetup = document.getElementById("mapGpsSetup");
   const credit = document.getElementById("mapCredit");
+  const nav = document.getElementById("navLabel");
+  const transferBox = createMapProgress();
+  transferBox.hidden = true;
+  status.after(transferBox);
   const defaultRegion = {
     id: "paranhana",
     name: "Vale do Paranhana",
@@ -127,7 +189,7 @@ const updateLocalMap = (() => {
         : phase === "error"
           ? "Falha no download"
           : phase === "downloading"
-            ? "Baixando mapa…"
+            ? "Preparando mapa"
             : phase === "ready" && !ready
               ? "Carregando mapa…"
               : !ready
@@ -140,10 +202,10 @@ const updateLocalMap = (() => {
     if (status.textContent !== message) status.textContent = message;
     credit.hidden = !ready;
     download.hidden = phase === "ready" && !loadFailed;
-    download.disabled = phase === "downloading";
+    nav.hidden = phase === "downloading";
     download.textContent =
       phase === "downloading"
-        ? "Baixando…"
+        ? "Ver progresso"
         : phase === "error" || loadFailed
           ? "Tentar novamente"
           : "Configurar mapa";
@@ -372,6 +434,9 @@ const updateLocalMap = (() => {
       if (newPhase === "ready") loadMap();
     }
     phase = newPhase;
+    transferBox.hidden = phase !== "downloading";
+    if (!transferBox.hidden)
+      renderMapProgress(transferBox, state.offlineMapProgress);
     const regionLabel = document.getElementById("localMapRegion");
     if (regionLabel.textContent !== area.name)
       regionLabel.textContent = area.name;

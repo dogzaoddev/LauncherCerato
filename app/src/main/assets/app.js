@@ -536,13 +536,14 @@ function renderMapSetup() {
   ]);
   if (lastMapSetup === signature) {
     const progress = $("mapOperationProgress");
-    if (progress && progress.textContent !== (state.offlineMapProgress || ""))
-      progress.textContent = state.offlineMapProgress || "";
+    if (progress) renderMapProgress(progress, state.offlineMapProgress);
     return;
   }
   lastMapSetup = signature;
+  const optionsOpen = $("mapOptions") && $("mapOptions").open;
   $("content").textContent = "";
   const box = surface();
+  const busy = state.offlineMap === "downloading";
   const region = el("select");
   region.setAttribute("aria-label", "Região do mapa offline");
   for (const entry of state.mapRegions || []) {
@@ -555,61 +556,59 @@ function renderMapSetup() {
   }
   if (state.mapRegion) region.value = state.mapRegion.id;
   region.onchange = () => action("mapRegion", region.value);
-  row(box, "Brasil · Rio Grande do Sul", region);
-  const busy = state.offlineMap === "downloading";
-  const install = button(
-    busy
-      ? "Preparando mapa…"
-      : state.offlineMap === "ready"
-        ? "Baixar novamente"
-        : "Baixar mapa",
-    () => action("downloadLocalMap"),
-    true,
+  region.disabled = busy;
+  row(box, "Região do mapa", region);
+  if (busy) {
+    const progress = createMapProgress();
+    progress.id = "mapOperationProgress";
+    progress.setAttribute("role", "status");
+    renderMapProgress(progress, state.offlineMapProgress);
+    box.append(progress);
+    return;
+  }
+
+  const installed = state.offlineMap === "ready";
+  const controls = el("div", null, "map-actions");
+  controls.append(
+    button(
+      installed ? "Atualizar mapa" : "Baixar mapa",
+      () => action("downloadLocalMap"),
+      true,
+    ),
+    button("Importar arquivo", () => action("importLocalMap")),
   );
-  install.disabled = busy;
-  const status =
-    state.offlineMap === "ready" ? "Disponível offline" : "Salvar na central";
-  row(box, status, install);
-  const importControl = button("Importar arquivo", () =>
-    action("importLocalMap"),
-  );
-  importControl.disabled = busy;
-  row(box, "Arquivo .osm.pbf, .osm, .json ou .geojson", importControl);
-  const downloads = button("Procurar em Downloads", () =>
-    action("importFromDownloads"),
-  );
-  const geofabrik = button("Baixar e importar Sul", () =>
-    action("downloadGeofabrik"),
-  );
-  downloads.disabled = busy;
-  geofabrik.disabled = busy;
-  row(box, "Arquivo já baixado na central", downloads);
-  row(box, "Geofabrik · Arquivo grande", geofabrik);
+  box.append(controls);
+  if (state.offlineMapError) {
+    box.append(el("p", state.offlineMapError, "muted"));
+  } else if (installed) {
+    box.append(el("p", "Mapa disponível offline.", "muted"));
+  }
+
+  const options = el("details");
+  options.id = "mapOptions";
+  options.open = Boolean(optionsOpen);
+  options.append(el("summary", "Outras opções"));
   row(
-    box,
+    options,
+    "Arquivo já baixado",
+    button("Procurar em Downloads", () => action("importFromDownloads")),
+  );
+  row(
+    options,
+    "Geofabrik · Arquivo grande",
+    button("Baixar e importar Sul", () => action("downloadGeofabrik")),
+  );
+  row(
+    options,
     "Download alternativo",
     button("Baixar no navegador", () => action("viewGeofabrik")),
   );
-  box.append(
-    el(
-      "p",
-      "O Cerato salva o recorte escolhido para funcionar offline.",
-      "muted",
-    ),
-  );
   row(
-    box,
-    "Dados do OpenStreetMap",
+    options,
+    "Mapa no navegador",
     button("Abrir OpenStreetMap", () => action("viewLocalMapSource")),
   );
-  if (busy) {
-    const progress = el("p", state.offlineMapProgress || "", "muted");
-    progress.id = "mapOperationProgress";
-    progress.setAttribute("role", "status");
-    box.append(progress);
-  }
-  if (state.offlineMapError)
-    box.append(el("p", state.offlineMapError, "muted"));
+  box.append(options);
 }
 function renderSettings() {
   $("content").textContent = "";

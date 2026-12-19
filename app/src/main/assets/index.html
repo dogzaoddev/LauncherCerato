@@ -13,7 +13,11 @@
   <body>
     <header>
       <button id="chooseHome" data-perm="home">Usar como tela inicial</button>
-      <time id="clock">--:--</time><span id="network"></span>
+      <time id="clock">--:--</time>
+      <div class="header-actions">
+        <span id="network"></span>
+        <button id="checkUpdate" data-act="updates">Atualizar app</button>
+      </div>
     </header>
     <main id="dash" class="dashboard">
       <section class="player panel">
@@ -80,10 +84,7 @@
             ><span id="range">Aguardando clima</span>
           </button>
         </div>
-        <section
-          class="local-map panel"
-          aria-label="Mapa offline da dashboard"
-        >
+        <section class="local-map panel" aria-label="Mapa offline da dashboard">
           <canvas id="localMapCanvas" aria-hidden="true"></canvas>
           <button
             class="map-banner"
