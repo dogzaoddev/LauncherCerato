@@ -88,8 +88,8 @@ const updateLocalMap = (() => {
   let loadFailed = false;
   let fix = null;
   let lastFix = null;
-  let marker = null;
-  let camera = { x: 0, y: 0 };
+  let camera = null;
+  let headingOrigin = null;
   let movement = null;
   let frameId = 0;
   let reducedMotion = false;
@@ -271,55 +271,55 @@ const updateLocalMap = (() => {
 
   function updatePosition(point) {
     if (!withinArea(point)) {
-      marker = null;
+      camera = null;
       lastFix = null;
+      headingOrigin = null;
       movement = null;
-      camera = { x: 0, y: 0 };
-      requestDraw();
       return;
     }
-    if (lastFix && lastFix.fix === point.fix) return;
+    if (lastFix && lastFix.fix >= point.fix) return;
     const raw = project(point.lat, point.lon);
-    const bearing =
-      point.speed == null || point.speed > 2 ? point.bearing : null;
-    const next = matchingRoad(raw, point.accuracy || 0, bearing);
-    const step = lastFix && distance(next, lastFix);
+    const interval = lastFix ? point.fix - lastFix.fix : 0;
+    const jump = !lastFix || interval > 5000 || distance(raw, lastFix) > 350;
+    const stopped = point.speed != null && point.speed < 0.8;
+    const accuracy = point.accuracy || 0;
+    if (jump || stopped) headingOrigin = raw;
+    let angle = lastFix ? lastFix.angle : null;
     if (
-      marker &&
-      point.speed != null &&
-      point.speed < 0.8 &&
-      distance(marker, next) < 12
+      !stopped &&
+      Number.isFinite(point.bearing) &&
+      (point.speed == null || point.speed >= 2)
     ) {
-      lastFix = Object.assign(next, { fix: point.fix });
+      angle = point.bearing;
+      headingOrigin = raw;
+    } else if (
+      !stopped &&
+      distance(raw, headingOrigin) >= Math.max(4, accuracy / 2)
+    ) {
+      angle =
+        (Math.atan2(raw.x - headingOrigin.x, headingOrigin.y - raw.y) * 180) /
+        Math.PI;
+      headingOrigin = raw;
+    }
+    const position = matchingRoad(raw, accuracy, angle);
+    const next = { ...position, angle, fix: point.fix };
+    if (stopped && camera && !jump && distance(raw, lastFix) < 12) {
+      lastFix = { ...lastFix, fix: point.fix };
       return;
     }
-    next.angle = bearing != null ? bearing : marker ? marker.angle : 0;
-    if (bearing == null && step > 3) {
-      next.angle =
-        (Math.atan2(next.x - lastFix.x, lastFix.y - next.y) * 180) / Math.PI;
-    }
-    const jump =
-      !marker ||
-      !lastFix ||
-      point.fix - lastFix.fix > 4500 ||
-      distance(marker, next) > 140;
-    const follow = jump || distance(next, camera) > 115;
-    const nextCamera = follow ? { x: next.x, y: next.y } : camera;
     if (reducedMotion || jump) {
-      marker = next;
-      camera = nextCamera;
+      camera = next;
       movement = null;
     } else {
+      // Each update starts from the currently displayed position and heading.
       movement = {
         start: performance.now(),
-        from: marker,
+        duration: Math.max(450, Math.min(1450, interval + 100)),
+        from: camera,
         to: next,
-        fromCamera: camera,
-        toCamera: nextCamera,
       };
     }
-    lastFix = Object.assign({}, next, { fix: point.fix });
-    requestDraw();
+    lastFix = next;
   }
 
   function updateZoom(point) {
@@ -358,17 +358,12 @@ const updateLocalMap = (() => {
     const h = canvas.clientHeight;
     if (!w || !h || document.hidden) return;
     if (movement) {
-      const progress = Math.max(0, Math.min(1, (time - movement.start) / 650));
-      marker = {
-        x: mix(movement.from.x, movement.to.x, progress),
-        y: mix(movement.from.y, movement.to.y, progress),
-        angle:
-          movement.from.angle +
-          angleDelta(movement.from.angle, movement.to.angle) * progress,
-      };
+      const { start, duration, from, to } = movement;
+      const progress = Math.max(0, Math.min(1, (time - start) / duration));
       camera = {
-        x: mix(movement.fromCamera.x, movement.toCamera.x, progress),
-        y: mix(movement.fromCamera.y, movement.toCamera.y, progress),
+        x: mix(from.x, to.x, progress),
+        y: mix(from.y, to.y, progress),
+        angle: from.angle + angleDelta(from.angle, to.angle) * progress,
       };
       if (progress >= 1) movement = null;
       else requestDraw();
@@ -395,28 +390,44 @@ const updateLocalMap = (() => {
     ctx.fillRect(0, 0, w, h);
     if (!features) return;
     const scale = h / mapSpan;
-    const offsetX = w * 0.69 - camera.x * scale;
-    const offsetY = h * 0.53 - camera.y * scale;
-    const left = -offsetX / scale,
-      right = (w - offsetX) / scale;
-    const top = -offsetY / scale,
-      bottom = (h - offsetY) / scale;
+    const anchorX = w * 0.69;
+    const anchorY = h * 0.53;
+    const {
+      x: cameraX,
+      y: cameraY,
+      angle,
+    } = camera || { x: 0, y: 0, angle: 0 };
+    const heading = (angle * Math.PI) / 180;
+    const cos = Math.cos(heading);
+    const sin = Math.sin(heading);
+    // Bound the rotated view in map coordinates for road culling.
+    const centerX =
+      cameraX + ((w / 2 - anchorX) * cos - (h / 2 - anchorY) * sin) / scale;
+    const centerY =
+      cameraY + ((w / 2 - anchorX) * sin + (h / 2 - anchorY) * cos) / scale;
+    const radiusX =
+      ((Math.abs(cos) * w) / 2 + (Math.abs(sin) * h) / 2 + 4) / scale;
+    const radiusY =
+      ((Math.abs(sin) * w) / 2 + (Math.abs(cos) * h) / 2 + 4) / scale;
+    ctx.save();
+    ctx.translate(anchorX, anchorY);
+    ctx.rotate(-heading);
     const colors = ["#438392", "#62736a", "#c49f6d"];
     const widths = [5.5, 1.6, 3.35];
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     features.forEach((way) => {
       if (
-        way.maxX < left ||
-        way.minX > right ||
-        way.maxY < top ||
-        way.minY > bottom
+        way.maxX < centerX - radiusX ||
+        way.minX > centerX + radiusX ||
+        way.maxY < centerY - radiusY ||
+        way.minY > centerY + radiusY
       )
         return;
       ctx.beginPath();
       way.points.forEach((point, i) => {
-        const x = point.x * scale + offsetX,
-          y = point.y * scale + offsetY;
+        const x = (point.x - cameraX) * scale,
+          y = (point.y - cameraY) * scale;
         if (i) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
       });
@@ -424,14 +435,14 @@ const updateLocalMap = (() => {
       ctx.lineWidth = widths[way.style];
       ctx.stroke();
     });
-    if (!marker) return;
+    ctx.restore();
+    if (!camera) return;
     ctx.save();
-    ctx.translate(marker.x * scale + offsetX, marker.y * scale + offsetY);
+    ctx.translate(anchorX, anchorY);
     ctx.beginPath();
     ctx.arc(0, 0, 13, 0, 2 * Math.PI);
     ctx.fillStyle = "rgba(255,119,82,.30)";
     ctx.fill();
-    ctx.rotate((marker.angle * Math.PI) / 180);
     ctx.beginPath();
     ctx.moveTo(0, -9);
     ctx.lineTo(6, 6);
@@ -458,14 +469,14 @@ const updateLocalMap = (() => {
       area = nextArea;
       metersLon = 111320 * Math.cos((area.lat * Math.PI) / 180);
       features = null;
-      marker = null;
+      camera = null;
       lastFix = null;
+      headingOrigin = null;
       movement = null;
       loadFailed = false;
       mapSpan = defaultMapSpan;
       zoomBand = -1;
       zoom = null;
-      camera = { x: 0, y: 0 };
       if (newPhase === "ready") loadMap();
     }
     phase = newPhase;
@@ -476,8 +487,7 @@ const updateLocalMap = (() => {
       Boolean(state.reducedMotion || state.systemReducedMotion) ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion && movement) {
-      marker = movement.to;
-      camera = movement.toCamera;
+      camera = movement.to;
       movement = null;
     }
     if (reducedMotion && zoom) {
@@ -488,7 +498,7 @@ const updateLocalMap = (() => {
     gpsSetup.hidden = phase !== "ready" || state.gps || loadFailed;
     updateStatus();
     if (features) {
-      if (fix || marker) updatePosition(fix);
+      if (fix || camera) updatePosition(fix);
       updateZoom(fix);
     }
     requestDraw();

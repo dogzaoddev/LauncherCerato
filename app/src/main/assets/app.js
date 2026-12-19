@@ -103,15 +103,6 @@ function update(s) {
     Boolean(s.reducedMotion || s.systemReducedMotion),
   );
   $("chooseHome").hidden = Boolean(s.homeDefault);
-  document.querySelectorAll("[data-favorite]").forEach((button) => {
-    const key = button.dataset.favorite;
-    const saved = Boolean(s.favorites && s.favorites[key]);
-    button.dataset.saved = saved;
-    button.setAttribute(
-      "aria-label",
-      (saved ? "Navegar para " : "Cadastrar ") + favoriteLabels[key],
-    );
-  });
   const m = s.media,
     o = s.oil;
   set(
@@ -299,6 +290,15 @@ function favoritesForm() {
     action("saveFavorites", JSON.stringify(formValues(form)));
   };
   box.append(form);
+  for (const [key, label] of Object.entries(favoriteLabels)) {
+    if (state.favorites && state.favorites[key]) {
+      row(
+        box,
+        label,
+        button("Navegar", () => action("routeFavorite", key)),
+      );
+    }
+  }
 }
 function renderAddresses() {
   const box = surface();
@@ -772,16 +772,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset;
-  if (d.favorite) {
-    if (state.favorites && state.favorites[d.favorite])
-      action("routeFavorite", d.favorite);
-    else {
-      openPage("favorites");
-      $("content")
-        .querySelector('[name="' + d.favorite + '"]')
-        .focus();
-    }
-  } else if (d.page) openPage(d.page);
+  if (d.page) openPage(d.page);
   else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);
