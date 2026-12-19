@@ -126,9 +126,9 @@ function update(s) {
   set("speed", s.speed == null ? "—" : s.speed);
   set("volume", s.volume == null ? "—" : s.volume);
   document.querySelector('[data-volume="-"]').disabled =
-    Number.isFinite(s.volumeMin) && s.volume <= s.volumeMin;
+    !s.volumeFixed && Number.isFinite(s.volumeMin) && s.volume <= s.volumeMin;
   document.querySelector('[data-volume="+"]').disabled =
-    Number.isFinite(s.volumeMax) && s.volume >= s.volumeMax;
+    !s.volumeFixed && Number.isFinite(s.volumeMax) && s.volume >= s.volumeMax;
   set("title", m.title || "Spotify");
   set(
     "artist",

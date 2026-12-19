@@ -12,6 +12,9 @@ import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.VolumeProvider;
+import android.media.session.MediaController;
+import android.media.session.PlaybackState;
 import android.net.*;
 import android.os.*;
 import android.provider.Settings;
@@ -41,6 +44,7 @@ public class MainActivity extends Activity {
         if (!loaded && web != null && !isFinishing()) showRecovery();
       };
   private final Handler handler = new Handler(Looper.getMainLooper());
+  private Runnable volumeCheck;
   private final Runnable tick =
       new Runnable() {
         public void run() {
@@ -65,6 +69,8 @@ public class MainActivity extends Activity {
     immersive();
     web = new WebView(this);
     web.setBackgroundColor(0xff07070a);
+    web.setDefaultFocusHighlightEnabled(false);
+    getWindow().getDecorView().setDefaultFocusHighlightEnabled(false);
     setContentView(web);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setUseWideViewPort(true);
@@ -138,6 +144,7 @@ public class MainActivity extends Activity {
   public void onPause() {
     active = false;
     handler.removeCallbacks(tick);
+    if (volumeCheck != null) handler.removeCallbacks(volumeCheck);
     super.onPause();
   }
 
@@ -264,9 +271,24 @@ public class MainActivity extends Activity {
               getSystemService(NotificationManager.class)
                   .isNotificationListenerAccessGranted(new ComponentName(this, MediaAccess.class)));
       AudioManager audio = getSystemService(AudioManager.class);
-      s.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC))
-          .put("volumeMin", audio.getStreamMinVolume(AudioManager.STREAM_MUSIC))
-          .put("volumeMax", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+      MediaController remote = remoteSpotify();
+      MediaController.PlaybackInfo remoteVolume = remote == null ? null : remote.getPlaybackInfo();
+      if (remoteVolume != null) {
+        s.put("volume", remoteVolume.getCurrentVolume())
+            .put("volumeMin", 0)
+            .put("volumeMax", remoteVolume.getMaxVolume())
+            .put(
+                "volumeFixed",
+                remoteVolume.getVolumeControl() == VolumeProvider.VOLUME_CONTROL_FIXED);
+      } else {
+        int stream = AudioManager.STREAM_MUSIC;
+        int min = audio.getStreamMinVolume(stream);
+        int max = audio.getStreamMaxVolume(stream);
+        s.put("volume", audio.getStreamVolume(stream))
+            .put("volumeMin", min)
+            .put("volumeMax", max)
+            .put("volumeFixed", audio.isVolumeFixed() || max <= min);
+      }
       boolean bluetooth =
           Arrays.stream(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
               .anyMatch(
@@ -449,30 +471,76 @@ public class MainActivity extends Activity {
     navigate(navigator, new Intent(Intent.ACTION_VIEW, route).setPackage(navigator));
   }
 
+  private MediaController remoteSpotify() {
+    MediaController session = MediaAccess.controller(this);
+    if (session == null) return null;
+    MediaController.PlaybackInfo info = session.getPlaybackInfo();
+    PlaybackState playback = session.getPlaybackState();
+    return info != null
+            && info.getPlaybackType() == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+            && playback != null
+            && playback.getState() == PlaybackState.STATE_PLAYING
+        ? session
+        : null;
+  }
+
   private void changeMediaVolume(int direction) {
+    if (volumeCheck != null) handler.removeCallbacks(volumeCheck);
     AudioManager audio = getSystemService(AudioManager.class);
-    if (audio.isVolumeFixed()) {
-      toast("Esta saída usa o controle de volume da central.");
-      return;
-    }
-    int stream = AudioManager.STREAM_MUSIC;
-    int current = audio.getStreamVolume(stream);
-    int next =
-        Math.max(
-            audio.getStreamMinVolume(stream),
-            Math.min(audio.getStreamMaxVolume(stream), current + direction));
-    if (next == current) return;
+    MediaController remote = remoteSpotify();
+    MediaController.PlaybackInfo remoteVolume = remote == null ? null : remote.getPlaybackInfo();
+    int adjustment = direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
     try {
+      if (remoteVolume != null) {
+        if (remoteVolume.getVolumeControl() == VolumeProvider.VOLUME_CONTROL_FIXED) {
+          toast("Ajuste o volume no dispositivo que está reproduzindo o Spotify.");
+          return;
+        }
+        remote.adjustVolume(adjustment, 0);
+        return;
+      }
+      int stream = AudioManager.STREAM_MUSIC;
+      int min = audio.getStreamMinVolume(stream);
+      int max = audio.getStreamMaxVolume(stream);
+      if (audio.isVolumeFixed() || max <= min) {
+        openVolumePanel();
+        return;
+      }
+      int current = audio.getStreamVolume(stream);
+      int next = Math.max(min, Math.min(max, current + direction));
+      if (next == current) return;
       audio.setStreamVolume(stream, next, 0);
+
+      volumeCheck =
+          () -> {
+            if (!active) return;
+            sendState();
+            if (audio.getStreamVolume(stream) == current && remoteSpotify() == null) {
+              // Some head-unit firmwares expose the media level but only accept changes in system
+              // UI.
+              openVolumePanel();
+            }
+          };
+      handler.postDelayed(volumeCheck, 400);
     } catch (SecurityException error) {
-      toast("O Android bloqueou o ajuste do volume de mídia.");
-      return;
+      openVolumePanel();
     }
-    handler.postDelayed(
-        () -> {
-          if (active) sendState();
-        },
-        200);
+  }
+
+  private void openVolumePanel() {
+    if (Build.VERSION.SDK_INT >= 29) {
+      try {
+        startActivity(new Intent(Settings.Panel.ACTION_VOLUME));
+        return;
+      } catch (ActivityNotFoundException | SecurityException ignored) {
+        // Older or customized firmware may only expose standard sound settings.
+      }
+    }
+    try {
+      startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
+    } catch (ActivityNotFoundException | SecurityException error) {
+      toast("Esta saída usa o controle de volume da central.");
+    }
   }
 
   private void showAddresses() {
