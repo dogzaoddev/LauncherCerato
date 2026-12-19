@@ -534,7 +534,12 @@ function renderMapSetup() {
     state.offlineMap,
     state.offlineMapError,
   ]);
-  if (lastMapSetup === signature) return;
+  if (lastMapSetup === signature) {
+    const progress = $("mapOperationProgress");
+    if (progress && progress.textContent !== (state.offlineMapProgress || ""))
+      progress.textContent = state.offlineMapProgress || "";
+    return;
+  }
   lastMapSetup = signature;
   $("content").textContent = "";
   const box = surface();
@@ -570,23 +575,39 @@ function renderMapSetup() {
   );
   importControl.disabled = busy;
   row(box, "Arquivo .osm.pbf, .osm, .json ou .geojson", importControl);
+  const downloads = button("Procurar em Downloads", () =>
+    action("importFromDownloads"),
+  );
+  const geofabrik = button("Baixar e importar Sul", () =>
+    action("downloadGeofabrik"),
+  );
+  downloads.disabled = busy;
+  geofabrik.disabled = busy;
+  row(box, "Arquivo já baixado na central", downloads);
+  row(box, "Geofabrik · Arquivo grande", geofabrik);
   row(
     box,
-    "Geofabrik · Região Sul",
-    button("Baixar arquivo Sul", () => action("downloadGeofabrik")),
+    "Download alternativo",
+    button("Baixar no navegador", () => action("viewGeofabrik")),
   );
   box.append(
     el(
       "p",
-      "Para usar o arquivo Sul, escolha um recorte e importe o .osm.pbf baixado.",
+      "O Cerato salva o recorte escolhido para funcionar offline.",
       "muted",
     ),
   );
   row(
     box,
     "Dados do OpenStreetMap",
-    button("Abrir recorte no navegador", () => action("viewLocalMapSource")),
+    button("Abrir OpenStreetMap", () => action("viewLocalMapSource")),
   );
+  if (busy) {
+    const progress = el("p", state.offlineMapProgress || "", "muted");
+    progress.id = "mapOperationProgress";
+    progress.setAttribute("role", "status");
+    box.append(progress);
+  }
   if (state.offlineMapError)
     box.append(el("p", state.offlineMapError, "muted"));
 }

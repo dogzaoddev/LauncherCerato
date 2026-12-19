@@ -69,7 +69,9 @@ A dashboard dá retorno visual ao toque e anima trocas de faixa e a entrada das 
 
 No cartão de GPS, toque em **Configurar mapa**. Em **Brasil · Rio Grande do Sul**, escolha Vale do Paranhana, Três Coroas, Igrejinha ou Taquara e toque em **Baixar mapa**. O Cerato salva as ruas e os rios da região na central para usar sem internet.
 
-Você também pode usar **Baixar arquivo Sul** para abrir o download da Geofabrik no navegador. Depois que o download terminar, escolha o recorte e toque em **Importar arquivo** para selecionar `sul-latest.osm.pbf` em Downloads. O Cerato guarda os dados do recorte escolhido. A importação percorre o arquivo da região Sul e pode levar alguns minutos. [Geofabrik](https://download.geofabrik.de/south-america/brazil/)
+Se você já tem `sul-latest.osm.pbf`, escolha o recorte e toque em **Procurar em Downloads**. Em centrais sem seletor de arquivos, o Android pode solicitar **Acesso a todos os arquivos** para o Cerato abrir Downloads. **Importar arquivo** também aceita arquivos de outras pastas quando há um seletor compatível.
+
+**Baixar e importar Sul** busca o arquivo da Geofabrik pelo próprio Cerato e guarda o recorte escolhido. Se o arquivo já estiver acessível em Downloads ou tiver sido baixado pelo Cerato, o app pode reaproveitá-lo. O arquivo Sul é grande e a importação pode demorar. [Geofabrik](https://download.geofabrik.de/south-america/brazil/)
 
 A seta acompanha o GPS da central e o cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
 

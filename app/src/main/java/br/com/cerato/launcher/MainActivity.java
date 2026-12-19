@@ -21,6 +21,7 @@ import android.webkit.*;
 import android.widget.*;
 import androidx.webkit.WebViewAssetLoader;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.time.*;
 import java.util.*;
 import org.json.*;
@@ -38,6 +39,7 @@ public class MainActivity extends Activity {
   private SavedAddresses addresses;
   private OfflineMap offlineMap;
   private MapRegion importRegion;
+  private MapRegion storageImportRegion;
   private boolean active, loaded, autoNav;
   private final Runnable checkDashboard =
       () -> {
@@ -62,7 +64,10 @@ public class MainActivity extends Activity {
     }
     addresses = new SavedAddresses(prefs);
     offlineMap = new OfflineMap(this);
-    if (state != null) importRegion = MapRegion.find(state.getString("importMapRegion"));
+    if (state != null) {
+      importRegion = MapRegion.find(state.getString("importMapRegion"));
+      storageImportRegion = MapRegion.find(state.getString("storageImportRegion"));
+    }
     autoNav =
         state == null
             && prefs.getBoolean("autoNav", false)
@@ -128,6 +133,13 @@ public class MainActivity extends Activity {
   public void onResume() {
     super.onResume();
     active = true;
+    if (storageImportRegion != null) {
+      MapRegion region = storageImportRegion;
+      storageImportRegion = null;
+      if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+        if (!showDownloadedMaps(region)) showMapImportOptions(region);
+      }
+    }
     sendShortcutIcons();
     stopService(new Intent(this, MapOverlay.class));
     startTracking();
@@ -252,7 +264,8 @@ public class MainActivity extends Activity {
           .put("mapRegion", region.metadata())
           .put("offlineMap", offlineMap.status(region))
           .put("offlineMapRevision", offlineMap.revision(region))
-          .put("offlineMapError", offlineMap.error(region));
+          .put("offlineMapError", offlineMap.error(region))
+          .put("offlineMapProgress", offlineMap.progress(region));
       Location l = DriveService.fix;
       if (DriveService.fresh()) {
         JSONObject position =
@@ -360,26 +373,29 @@ public class MainActivity extends Activity {
         if (selected != null) prefs.edit().putString("mapRegion", selected.id).apply();
         break;
       case "downloadLocalMap":
-        if (!offlineMap.download(mapRegion())) toast("Já há um mapa sendo preparado.");
+        MapRegion region = mapRegion();
+        File downloaded = offlineMap.revision(region) == 0 ? offlineMap.availableSouth() : null;
+        if (downloaded != null) {
+          importMap(region, Uri.fromFile(downloaded));
+        } else if (!offlineMap.download(region)) {
+          toast("Já há um mapa sendo preparado.");
+        }
         break;
       case "downloadGeofabrik":
-        startActivity(
-            new Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse(
-                    "https://download.geofabrik.de/south-america/brazil/sul-latest.osm.pbf")));
+        if (!offlineMap.downloadSouth(mapRegion())) toast("Já há um mapa sendo preparado.");
+        break;
+      case "viewGeofabrik":
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(OfflineMap.GEOFABRIK_SUL)));
         break;
       case "viewLocalMapSource":
         startActivity(
             new Intent(Intent.ACTION_VIEW, Uri.parse(OfflineMap.browserUrl(mapRegion()))));
         break;
+      case "importFromDownloads":
+        if (!showDownloadedMaps(mapRegion())) showMapImportOptions(mapRegion());
+        break;
       case "importLocalMap":
-        importRegion = mapRegion();
-        startActivityForResult(
-            new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*"),
-            IMPORT_MAP);
+        chooseMap(mapRegion());
         break;
       case "offlineMaps":
         new AlertDialog.Builder(this)
@@ -501,10 +517,87 @@ public class MainActivity extends Activity {
     return region == null ? MapRegion.VALE : region;
   }
 
+  private void chooseMap(MapRegion region) {
+    if (showDownloadedMaps(region)) return;
+    importRegion = region;
+    for (String action : new String[] {Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT}) {
+      try {
+        startActivityForResult(
+            new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT_MAP);
+        return;
+      } catch (ActivityNotFoundException | SecurityException ignored) {
+        // Some head units ship without DocumentsUI or a compatible file manager.
+      }
+    }
+    importRegion = null;
+    showMapImportOptions(region);
+  }
+
+  private boolean showDownloadedMaps(MapRegion region) {
+    File[] files = offlineMap.downloadedFiles();
+    if (files.length == 0) return false;
+    String[] names = Arrays.stream(files).map(File::getName).toArray(String[]::new);
+    new AlertDialog.Builder(this)
+        .setTitle("Mapas em Downloads")
+        .setItems(names, (dialog, which) -> importMap(region, Uri.fromFile(files[which])))
+        .setNegativeButton("Cancelar", null)
+        .show();
+    return true;
+  }
+
+  private void showMapImportOptions(MapRegion region) {
+    AlertDialog.Builder options =
+        new AlertDialog.Builder(this)
+            .setTitle("Arquivo de mapa")
+            .setMessage("Para usar o arquivo que você baixou, abra a pasta Downloads pelo Cerato.")
+            .setNeutralButton(
+                "Baixar pelo Cerato",
+                (dialog, which) -> {
+                  if (!offlineMap.downloadSouth(region)) toast("Já há um mapa sendo preparado.");
+                  sendState();
+                })
+            .setNegativeButton("Voltar", null);
+    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+      options
+          .setMessage(
+              "O Android exige acesso a todos os arquivos para o Cerato abrir a pasta Downloads sem"
+                  + " o seletor. Você também pode baixar o mapa pelo Cerato.")
+          .setPositiveButton("Abrir permissões", (dialog, which) -> requestMapStorage(region));
+    } else {
+      options.setMessage(
+          "Nenhum arquivo de mapa foi encontrado em Downloads. Você também pode baixar e importar"
+              + " pelo Cerato.");
+    }
+    options.show();
+  }
+
+  private void requestMapStorage(MapRegion region) {
+    storageImportRegion = region;
+    try {
+      startActivity(
+          new Intent(
+              Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+              Uri.parse("package:" + getPackageName())));
+    } catch (ActivityNotFoundException | SecurityException error) {
+      try {
+        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+      } catch (ActivityNotFoundException | SecurityException ignored) {
+        storageImportRegion = null;
+        toast("Esta central não abre as permissões. Use Baixar e importar Sul.");
+      }
+    }
+  }
+
+  private void importMap(MapRegion region, Uri uri) {
+    if (!offlineMap.importFile(region, uri)) toast("Já há um mapa sendo preparado.");
+    sendState();
+  }
+
   @Override
   protected void onSaveInstanceState(Bundle state) {
     super.onSaveInstanceState(state);
     if (importRegion != null) state.putString("importMapRegion", importRegion.id);
+    if (storageImportRegion != null) state.putString("storageImportRegion", storageImportRegion.id);
   }
 
   @Override
@@ -514,8 +607,7 @@ public class MainActivity extends Activity {
     MapRegion region = importRegion == null ? mapRegion() : importRegion;
     importRegion = null;
     if (resultCode == RESULT_OK && result != null && result.getData() != null) {
-      if (!offlineMap.importFile(region, result.getData())) toast("Já há um mapa sendo preparado.");
-      sendState();
+      importMap(region, result.getData());
     }
   }
 
