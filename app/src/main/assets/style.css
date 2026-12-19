@@ -418,9 +418,10 @@ progress::-webkit-progress-value {
   left: 1.35em;
   display: flex;
   align-items: center;
-  gap: clamp(1.6rem, 3.4vw, 3rem);
 }
 #mapGpsStatus {
+  margin-left: 2rem;
+  margin-left: clamp(1.6rem, 3.4vw, 3rem);
   font-size: 0.72rem;
   letter-spacing: 0;
   color: #ded9d9;
