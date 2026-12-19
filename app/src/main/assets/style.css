@@ -412,16 +412,22 @@ progress::-webkit-progress-value {
   margin: 0.22em 0 0.35em;
   line-height: 1.1;
 }
-#localMapRegion {
-  text-transform: uppercase;
+.map-navigation {
+  position: absolute;
+  bottom: 0.8em;
+  left: 1.35em;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
 }
-#localMapStreet {
-  max-width: 90%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+#mapGpsStatus {
+  font-size: 0.72rem;
   letter-spacing: 0;
-  margin-bottom: 0.4em;
+  color: #ded9d9;
+  text-shadow: 0 1px 5px #07090a;
+}
+#mapGpsStatus.connected {
+  color: #b5d4bf;
 }
 #navLabel {
   display: inline-block;
@@ -430,7 +436,7 @@ progress::-webkit-progress-value {
   border-radius: 0.55em;
   font-weight: 600;
 }
-#navLabel[hidden],
+.map-navigation[hidden],
 .map-summary .map-transfer[hidden] {
   display: none;
 }

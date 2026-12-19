@@ -65,13 +65,13 @@ const updateLocalMap = (() => {
   const download = document.getElementById("downloadLocalMap");
   const gpsSetup = document.getElementById("mapGpsSetup");
   const credit = document.getElementById("mapCredit");
-  const nav = document.getElementById("navLabel");
+  const navigation = document.querySelector(".map-navigation");
+  const gpsStatus = document.getElementById("mapGpsStatus");
   const transferBox = createMapProgress();
   transferBox.hidden = true;
   status.after(transferBox);
   const defaultRegion = {
     id: "paranhana",
-    name: "Vale do Paranhana",
     lat: -29.518,
     lon: -50.778,
     south: -29.675,
@@ -101,14 +101,13 @@ const updateLocalMap = (() => {
     };
   }
 
-  function toFeature(points, style, name) {
+  function toFeature(points, style) {
     if (points.length < 2) return null;
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
     return {
       points,
       style,
-      name,
       minX: Math.min.apply(null, xs),
       minY: Math.min.apply(null, ys),
       maxX: Math.max.apply(null, xs),
@@ -147,11 +146,7 @@ const updateLocalMap = (() => {
             )
               points.push(project(point.lat, point.lon));
             else {
-              const feature = toFeature(
-                points,
-                style,
-                way.tags.name || way.tags.ref || "",
-              );
+              const feature = toFeature(points, style);
               if (feature) layers.push(feature);
               points = [];
             }
@@ -194,15 +189,18 @@ const updateLocalMap = (() => {
               ? "Carregando mapa…"
               : !ready
                 ? "Mapa offline"
-                : !fix
-                  ? "Aguardando GPS"
-                  : !inside
-                    ? "Fora da área baixada"
-                    : "GPS ao vivo";
+                : fix && !inside
+                  ? "Fora da área baixada"
+                  : "";
     if (status.textContent !== message) status.textContent = message;
+    status.hidden = !message;
+    const gpsMessage = fix ? "GPS ao vivo" : "GPS desconectado";
+    if (gpsStatus.textContent !== gpsMessage)
+      gpsStatus.textContent = gpsMessage;
+    gpsStatus.classList.toggle("connected", Boolean(fix));
     credit.hidden = !ready;
     download.hidden = phase === "ready" && !loadFailed;
-    nav.hidden = phase === "downloading";
+    navigation.hidden = phase === "downloading";
     download.textContent =
       phase === "downloading"
         ? "Ver progresso"
@@ -258,7 +256,7 @@ const updateLocalMap = (() => {
         if (difference > 55) continue;
         const score = separation + difference / 7;
         if (score < bestScore) {
-          best = Object.assign(candidate, { street: way.name });
+          best = candidate;
           bestScore = score;
         }
       }
@@ -437,9 +435,6 @@ const updateLocalMap = (() => {
     transferBox.hidden = phase !== "downloading";
     if (!transferBox.hidden)
       renderMapProgress(transferBox, state.offlineMapProgress);
-    const regionLabel = document.getElementById("localMapRegion");
-    if (regionLabel.textContent !== area.name)
-      regionLabel.textContent = area.name;
     reducedMotion =
       Boolean(state.reducedMotion || state.systemReducedMotion) ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -450,11 +445,6 @@ const updateLocalMap = (() => {
     }
     fix = state.mapPosition || null;
     gpsSetup.hidden = phase !== "ready" || state.gps || loadFailed;
-    const street = document.getElementById("localMapStreet");
-    const name =
-      features && withinArea(fix) && lastFix ? lastFix.street || "" : "";
-    if (street.textContent !== name) street.textContent = name;
-    street.hidden = !name;
     updateStatus();
     if (features && (fix || marker)) updatePosition(fix);
     requestDraw();
