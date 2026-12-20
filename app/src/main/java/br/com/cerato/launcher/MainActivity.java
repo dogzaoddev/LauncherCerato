@@ -276,6 +276,42 @@ public class MainActivity extends Activity {
     }
   }
 
+  private void showWindowSupport() {
+    PackageManager packages = getPackageManager();
+    String pip =
+        packages.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+            ? "disponível no sistema"
+            : "não informado pelo sistema";
+    String freeform =
+        packages.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+            ? "disponível no sistema"
+            : "não informado pelo sistema";
+    new AlertDialog.Builder(this)
+        .setTitle("Janelas do Android")
+        .setMessage(
+            "Picture-in-picture: "
+                + pip
+                + "\nJanela livre: "
+                + freeform
+                + "\n\nPara usar PiP, o aplicativo também precisa oferecer esse modo. Se o Waze"
+                + " aparecer na lista de PiP, verifique se está autorizado.")
+        .setPositiveButton(
+            "Configurações de PiP",
+            (dialog, which) -> {
+              try {
+                startActivity(new Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS"));
+              } catch (ActivityNotFoundException | SecurityException ignored) {
+                try {
+                  startActivity(new Intent(Settings.ACTION_SETTINGS));
+                } catch (ActivityNotFoundException | SecurityException error) {
+                  toast("Configurações do Android indisponíveis nesta central.");
+                }
+              }
+            })
+        .setNegativeButton("Fechar", null)
+        .show();
+  }
+
   private static int windowEdge(double position, double viewportSize, int viewSize) {
     return (int) Math.round(Math.max(0, Math.min(1, position / viewportSize)) * viewSize);
   }
@@ -326,8 +362,9 @@ public class MainActivity extends Activity {
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
-      for (String key : new String[] {"temp", "high", "low"})
+      for (String key : new String[] {"temp", "high", "low", "weatherCode"})
         if (prefs.contains(key)) s.put(key, prefs.getInt(key, 0));
+      s.put("weatherDay", prefs.getBoolean("weatherDay", true));
       s.put("weatherTime", prefs.getLong("weatherTime", 0))
           .put("shade", prefs.getInt("shade", 70))
           .put("car", prefs.getString("car", "Cerato 2012"));
@@ -398,6 +435,9 @@ public class MainActivity extends Activity {
       case "dashboardTheme":
         if (Arrays.asList("classic", "mirrored", "map").contains(value))
           prefs.edit().putString("dashboardTheme", value).apply();
+        break;
+      case "windowSupport":
+        showWindowSupport();
         break;
       case "wazeWindow":
         openWazeWindow(new JSONObject(value));

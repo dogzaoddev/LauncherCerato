@@ -60,7 +60,7 @@ final class Conditions {
       String endpoint =
           String.format(
               Locale.ROOT,
-              "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
+              "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
               loc.getLatitude(),
               loc.getLongitude());
       connection = (HttpURLConnection) new URL(endpoint).openConnection();
@@ -73,13 +73,19 @@ final class Conditions {
         while ((line = reader.readLine()) != null) json.append(line);
       }
       JSONObject result = new JSONObject(json.toString()), day = result.getJSONObject("daily");
-      p.edit()
-          .putInt(
-              "temp", (int) Math.round(result.getJSONObject("current").getDouble("temperature_2m")))
-          .putInt("high", (int) Math.round(day.getJSONArray("temperature_2m_max").getDouble(0)))
-          .putInt("low", (int) Math.round(day.getJSONArray("temperature_2m_min").getDouble(0)))
-          .putLong("weatherTime", System.currentTimeMillis())
-          .apply();
+      JSONObject current = result.getJSONObject("current");
+      SharedPreferences.Editor update =
+          p.edit()
+              .putInt("temp", (int) Math.round(current.getDouble("temperature_2m")))
+              .putInt("high", (int) Math.round(day.getJSONArray("temperature_2m_max").getDouble(0)))
+              .putInt("low", (int) Math.round(day.getJSONArray("temperature_2m_min").getDouble(0)))
+              .putLong("weatherTime", System.currentTimeMillis());
+      int code = current.optInt("weather_code", -1);
+      if (code >= 0) update.putInt("weatherCode", code);
+      else update.remove("weatherCode");
+      if (current.has("is_day")) update.putBoolean("weatherDay", current.optInt("is_day", 1) == 1);
+      else update.remove("weatherDay");
+      update.apply();
     } catch (IOException | JSONException ignored) {
     } finally {
       if (connection != null) connection.disconnect();

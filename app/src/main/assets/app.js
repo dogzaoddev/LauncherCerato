@@ -96,6 +96,22 @@ function replayMotion(node, className) {
   node.classList.add(className);
 }
 
+function weatherIcon(code, isDay) {
+  if (code === 0)
+    return isDay ? ["clear", "Céu limpo"] : ["night", "Noite limpa"];
+  if (code === 1 || code === 2)
+    return [isDay ? "partly" : "night-cloud", "Parcialmente nublado"];
+  if (code === 3) return ["cloud", "Nublado"];
+  if (code === 45 || code === 48) return ["fog", "Neblina"];
+  if (code >= 51 && code <= 57) return ["rain", "Garoa"];
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82))
+    return ["rain", "Chuva"];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+    return ["snow", "Neve"];
+  if (code >= 95 && code <= 99) return ["storm", "Trovoadas"];
+  return ["none", ""];
+}
+
 function update(s) {
   state = s;
   const windowTheme = s.dashboardTheme === "map";
@@ -171,6 +187,14 @@ function update(s) {
   set("today", fmt(s.today, 1) + " km");
   set("trips", s.trips + (s.trips === 1 ? " viagem ›" : " viagens ›"));
   set("temp", s.temp == null ? "—" : s.temp + "°");
+  const [sky, weatherLabel] = weatherIcon(
+    s.weatherCode,
+    s.weatherDay !== false,
+  );
+  if ($("weatherGlyph").dataset.sky !== sky)
+    $("weatherGlyph").dataset.sky = sky;
+  set("weatherCondition", weatherLabel);
+  $("weatherCondition").hidden = !weatherLabel;
   set(
     "range",
     s.temp == null
@@ -186,7 +210,7 @@ function update(s) {
   set(
     "navLabel",
     windowTheme
-      ? "Waze em janela"
+      ? "Abrir Waze ›"
       : s.maps
         ? "Abrir Google Maps ›"
         : "Abrir Waze ›",
@@ -743,7 +767,7 @@ function renderSettings() {
     box.append(
       el(
         "p",
-        "Na Versão 2, o botão Waze em janela testa a abertura na área do mapa. O ícone de navegação do rodapé abre o GPS em tela cheia.",
+        "Na Versão 2, há mais espaço para o mapa e o Spotify fica embaixo.",
         "muted",
       ),
       button("Ver dashboard", () => openPage("dash")),
@@ -754,6 +778,21 @@ function renderSettings() {
       "Sinal e precisão",
       button("Diagnóstico do GPS", () => openPage("gpsDiagnostics")),
     );
+    row(
+      box,
+      "Picture-in-picture e janela livre",
+      button("Ver suporte", () => action("windowSupport")),
+    );
+    if (state.dashboardTheme === "map") {
+      row(
+        box,
+        "Janela flutuante",
+        button("Testar Waze", () => {
+          openPage("dash");
+          requestAnimationFrame(openWazeWindow);
+        }),
+      );
+    }
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
     choice("Lado dos cartões no Waze", "wazeOverlayRight", [
       "Esquerda",
@@ -852,9 +891,9 @@ function renderSettings() {
     );
   }
 }
-function openWazeWindow(button) {
-  const { left, top, right, bottom } = button
-    .closest(".local-map")
+function openWazeWindow() {
+  const { left, top, right, bottom } = document
+    .querySelector(".local-map")
     .getBoundingClientRect();
   action(
     "wazeWindow",
@@ -878,7 +917,7 @@ document.addEventListener("click", (e) => {
     b.classList.contains("map-banner") &&
     state.dashboardTheme === "map"
   )
-    openWazeWindow(b);
+    action("open", packages.waze);
   else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);
