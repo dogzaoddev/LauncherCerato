@@ -79,14 +79,10 @@ header {
   position: relative;
   font-size: 0.92rem;
 }
-.header-actions {
-  display: flex;
+#network {
   margin-left: auto;
-  align-items: center;
-  gap: 0.75em;
 }
-#chooseHome,
-#checkUpdate {
+#chooseHome {
   padding: 0.25em 0.7em;
   min-height: 5vh;
   border: 1px solid #6d3946;
@@ -129,6 +125,19 @@ header i,
   gap: 1.8vw;
   padding: 0.7vh 1.8vw 1.5vh;
   min-height: 0;
+}
+.spotify-right .dashboard {
+  grid-template-columns: minmax(0, 1.01fr) minmax(0, 1fr);
+}
+.spotify-right .player {
+  grid-area: 1 / 2;
+}
+.spotify-right .stack {
+  grid-area: 1 / 1;
+}
+.spotify-right footer {
+  justify-self: start;
+  padding: 0 0.65vw 0 1.8vw;
 }
 .panel,
 .shortcuts button,

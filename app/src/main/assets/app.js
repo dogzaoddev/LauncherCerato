@@ -98,6 +98,7 @@ function replayMotion(node, className) {
 
 function update(s) {
   state = s;
+  document.body.classList.toggle("spotify-right", Boolean(s.spotifyOnRight));
   document.documentElement.classList.toggle(
     "reduce-motion",
     Boolean(s.reducedMotion || s.systemReducedMotion),
@@ -180,6 +181,7 @@ function update(s) {
   updateLocalMap(s);
   if (page === "weather") renderWeather();
   if (page === "mapSetup") renderMapSetup();
+  if (page === "gpsDiagnostics") updateGpsDiagnostics();
   if (page === "settings") {
     const signature = JSON.stringify([
       s.maps,
@@ -196,6 +198,7 @@ function update(s) {
       s.notifications,
       s.homeDefault,
       s.reducedMotion,
+      s.spotifyOnRight,
     ]);
     if (signature !== lastSettings) {
       lastSettings = signature;
@@ -227,6 +230,7 @@ const headings = {
   history: "Histórico de viagens",
   weather: "Clima",
   mapSetup: "Mapas da dashboard",
+  gpsDiagnostics: "Diagnóstico do GPS",
   settings: "Configurações",
   vehicle: "Veículo",
   favorites: "Destinos favoritos",
@@ -252,6 +256,20 @@ function openPage(p) {
   }
   if (p === "weather") renderWeather();
   if (p === "mapSetup") renderMapSetup();
+  if (p === "gpsDiagnostics") {
+    const box = surface();
+    for (const [key, label] of [
+      ["gpsStatus", "Estado"],
+      ["gpsAccuracy", "Precisão estimada"],
+      ["gpsSatellites", "Satélites usados / detectados"],
+      ["gpsTime", "Tempo até a primeira posição útil"],
+    ]) {
+      const value = el("b", "—");
+      value.id = key;
+      row(box, label, value);
+    }
+    updateGpsDiagnostics();
+  }
   if (p === "vehicle") vehicleForm();
   if (p === "settings") renderSettings();
   if (p === "favorites") favoritesForm();
@@ -260,7 +278,8 @@ function openPage(p) {
 }
 function backPage() {
   if (page === "dash") return false;
-  openPage(page === "addressForm" ? "addresses" : "dash");
+  if (page === "gpsDiagnostics") openPage("settings");
+  else openPage(page === "addressForm" ? "addresses" : "dash");
   return true;
 }
 function favoritesForm() {
@@ -610,11 +629,34 @@ function renderMapSetup() {
   );
   box.append(options);
 }
+function updateGpsDiagnostics() {
+  const gps = state.gpsDiagnostics || {};
+  set("gpsStatus", gps.status || "Aguardando dados do Android");
+  set("gpsAccuracy", gps.accuracy == null ? "—" : gps.accuracy + " m");
+  set(
+    "gpsSatellites",
+    gps.visible == null ? "Indisponível" : gps.used + " / " + gps.visible,
+  );
+  set(
+    "gpsTime",
+    gps.firstFixSeconds != null
+      ? gps.firstFixSeconds + " s"
+      : gps.elapsedSeconds != null
+        ? gps.elapsedSeconds + " s · buscando"
+        : "—",
+  );
+}
 function renderSettings() {
   $("content").textContent = "";
   const tabs = el("nav", null, "tabs");
   tabs.setAttribute("aria-label", "Seções das configurações");
-  for (const name of ["Inicialização", "Navegação", "Música", "Veículo"]) {
+  for (const name of [
+    "Inicialização",
+    "Dashboard",
+    "Navegação",
+    "Música",
+    "Veículo",
+  ]) {
     const b = button(name, () => {
       tab = name;
       renderSettings();
@@ -669,7 +711,18 @@ function renderSettings() {
     choice("Registro de viagens pelo GPS", "tracking", ["Desligado", "Ligado"]);
     permission("Localização precisa", "gps", state.gps);
     permission("Avisos de manutenção", "notifications", state.notifications);
+  } else if (tab === "Dashboard") {
+    choice("Layout da dashboard", "spotifyOnRight", [
+      "Spotify à esquerda",
+      "Spotify à direita",
+    ]);
+    box.append(button("Ver dashboard", () => openPage("dash")));
   } else if (tab === "Navegação") {
+    row(
+      box,
+      "Sinal e precisão",
+      button("Diagnóstico do GPS", () => openPage("gpsDiagnostics")),
+    );
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
     choice("Lado dos cartões no Waze", "wazeOverlayRight", [
       "Esquerda",

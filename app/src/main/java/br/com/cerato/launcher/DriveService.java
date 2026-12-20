@@ -15,6 +15,22 @@ public class DriveService extends Service implements LocationListener {
   private Location anchor;
   private long trip, lastMovement;
   private LocationManager manager;
+  private boolean satelliteStatusRegistered;
+  private static long searchStarted = -1;
+  private static long firstFixSeconds = -1;
+  private static Location latestReading;
+  private static int satellitesVisible = -1, satellitesUsed = -1;
+  private final GnssStatus.Callback satelliteStatus =
+      new GnssStatus.Callback() {
+        @Override
+        public void onSatelliteStatusChanged(GnssStatus status) {
+          satellitesVisible = status.getSatelliteCount();
+          satellitesUsed = 0;
+          for (int i = 0; i < satellitesVisible; i++) {
+            if (status.usedInFix(i)) satellitesUsed++;
+          }
+        }
+      };
 
   static boolean allowed(Context c) {
     return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -53,25 +69,34 @@ public class DriveService extends Service implements LocationListener {
     }
     startForeground(
         10, notice(this, "trip_silent", "Viagem Cerato", "GPS ativo · registrando distância"));
-    signalHandler.removeCallbacks(signalCheck);
-    signalHandler.post(signalCheck);
     if (manager == null) {
       manager = getSystemService(LocationManager.class);
       try {
+        if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) beginSearch();
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this);
       } catch (IllegalArgumentException | SecurityException e) {
         stopSelf();
+        return START_NOT_STICKY;
+      }
+      try {
+        satelliteStatusRegistered =
+            manager.registerGnssStatusCallback(
+                satelliteStatus, new Handler(Looper.getMainLooper()));
+      } catch (SecurityException | UnsupportedOperationException ignored) {
+        // Some head units supply positions without exposing satellite status.
       }
     }
     return START_NOT_STICKY;
   }
 
   public void onLocationChanged(Location point) {
-    if (!point.hasAccuracy()
-        || point.getAccuracy() > 50
-        || SystemClock.elapsedRealtime() - point.getElapsedRealtimeNanos() / 1000000 > 15000)
-      return;
-    fix = new Location(point);
+    if (!recent(point)) return;
+    if (searchStarted < 0) beginSearch();
+    latestReading = new Location(point);
+    if (!point.hasAccuracy() || point.getAccuracy() > 50) return;
+    if (firstFixSeconds < 0)
+      firstFixSeconds = (SystemClock.elapsedRealtime() - searchStarted) / 1000;
+    fix = latestReading;
     Conditions.update(this, point);
     if (anchor == null) {
       anchor = point;
@@ -121,36 +146,57 @@ public class DriveService extends Service implements LocationListener {
     }
   }
 
-  private final Handler signalHandler = new Handler(Looper.getMainLooper());
-  private boolean signalConnected;
-  private final Runnable signalCheck =
-      new Runnable() {
-        @Override
-        public void run() {
-          boolean connected = fresh();
-          if (connected != signalConnected) {
-            signalConnected = connected;
-            android.widget.Toast.makeText(
-                    DriveService.this,
-                    connected ? "GPS conectado" : "Sinal de GPS perdido",
-                    android.widget.Toast.LENGTH_SHORT)
-                .show();
-          }
-          signalHandler.postDelayed(this, 1000);
-        }
-      };
+  private static void beginSearch() {
+    searchStarted = SystemClock.elapsedRealtime();
+    firstFixSeconds = -1;
+  }
+
+  static JSONObject diagnostics(Context context, boolean tracking) throws JSONException {
+    LocationManager locations = context.getSystemService(LocationManager.class);
+    boolean gpsEnabled =
+        locations != null && locations.isProviderEnabled(LocationManager.GPS_PROVIDER);
+    boolean reading = recent(latestReading);
+    boolean connected = fresh();
+    String status;
+    if (!allowed(context)) status = "Localização precisa pendente";
+    else if (!tracking) status = "Registro pelo GPS desligado";
+    else if (!gpsEnabled) status = "GPS desativado no Android";
+    else if (connected) status = "GPS ao vivo";
+    else if (reading) status = "Melhorando a precisão";
+    else status = "Buscando satélites";
+
+    JSONObject result = new JSONObject().put("status", status);
+    if (!tracking || !gpsEnabled || !allowed(context)) return result;
+    if (reading && latestReading.hasAccuracy())
+      result.put("accuracy", Math.round(latestReading.getAccuracy()));
+    if (satellitesVisible >= 0)
+      result.put("visible", satellitesVisible).put("used", satellitesUsed);
+    if (firstFixSeconds >= 0) result.put("firstFixSeconds", firstFixSeconds);
+    else if (searchStarted >= 0)
+      result.put("elapsedSeconds", (SystemClock.elapsedRealtime() - searchStarted) / 1000);
+    return result;
+  }
+
+  private static boolean recent(Location location) {
+    return location != null
+        && SystemClock.elapsedRealtime() - location.getElapsedRealtimeNanos() / 1000000 < 15000;
+  }
 
   static boolean fresh() {
-    return fix != null
-        && SystemClock.elapsedRealtime() - fix.getElapsedRealtimeNanos() / 1000000 < 15000;
+    return recent(fix);
   }
 
   public void onProviderDisabled(String name) {
     fix = null;
+    latestReading = null;
     anchor = null;
+    searchStarted = firstFixSeconds = -1;
+    satellitesVisible = satellitesUsed = -1;
   }
 
-  public void onProviderEnabled(String name) {}
+  public void onProviderEnabled(String name) {
+    beginSearch();
+  }
 
   public void onStatusChanged(String p, int s, Bundle b) {}
 
@@ -159,11 +205,11 @@ public class DriveService extends Service implements LocationListener {
   }
 
   public void onDestroy() {
-    signalHandler.removeCallbacks(signalCheck);
     if (manager != null) {
       manager.removeUpdates(this);
+      if (satelliteStatusRegistered) manager.unregisterGnssStatusCallback(satelliteStatus);
     }
-    fix = null;
+    onProviderDisabled(LocationManager.GPS_PROVIDER);
     super.onDestroy();
   }
 }

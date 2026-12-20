@@ -73,8 +73,10 @@ Se você já tem `sul-latest.osm.pbf`, escolha o recorte e toque em **Importar a
 
 Em **Outras opções**, **Baixar e importar Sul** busca o arquivo da Geofabrik pelo próprio Cerato e guarda o recorte escolhido. Se o arquivo já estiver acessível em Downloads ou tiver sido baixado pelo Cerato, o app pode reaproveitá-lo. O arquivo Sul é grande e a importação pode demorar. [Geofabrik](https://download.geofabrik.de/south-america/brazil/)
 
-Durante o download, **Ver progresso** no cartão mostra a etapa, os dados recebidos e o tempo decorrido. Com o tamanho informado pelo servidor, também aparecem a porcentagem e, após as primeiras leituras, uma estimativa de duração. Para atualizar o aplicativo, toque em **Atualizar app** no topo da dashboard.
+Durante o download, **Ver progresso** no cartão mostra a etapa, os dados recebidos e o tempo decorrido. Com o tamanho informado pelo servidor, também aparecem a porcentagem e, após as primeiras leituras, uma estimativa de duração.
 
 A seta fica em uma posição fixa e aponta para cima. As ruas se movem e giram conforme a direção do veículo pelo GPS. O mapa aproxima em baixa velocidade e abre a visão na estrada, usando a velocidade do GPS. O cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
+
+Em **Configurações → Dashboard**, escolha o lado do Spotify. Os cartões, os atalhos e o menu ficam na outra coluna. Em **Configurações → Navegação → Diagnóstico do GPS**, consulte o estado do sinal, a precisão e o tempo até a primeira posição útil. A contagem de satélites aparece quando a central disponibiliza esse dado.
 
 Dados cartográficos © colaboradores do OpenStreetMap, licenciados sob a ODbL. [OpenStreetMap e licença](https://www.openstreetmap.org/copyright)

@@ -283,6 +283,8 @@ public class MainActivity extends Activity {
       }
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
+      s.put("spotifyOnRight", prefs.getBoolean("spotifyOnRight", false));
+      s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
       for (String key : new String[] {"temp", "high", "low"})
@@ -448,6 +450,7 @@ public class MainActivity extends Activity {
                   "tabSpeed",
                   "tracking",
                   "reducedMotion",
+                  "spotifyOnRight",
                   MapOverlay.MAPS_RIGHT,
                   MapOverlay.WAZE_RIGHT)
               .contains(key)) {
