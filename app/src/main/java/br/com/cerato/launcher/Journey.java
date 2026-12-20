@@ -23,8 +23,7 @@ final class Journey {
     return next - current;
   }
 
-  static int percent(double last, double next, double current) {
-    return (int)
-        Math.round(Math.max(0, Math.min(100, 100 * remaining(next, current) / (next - last))));
+  static int percentUsed(double last, double next, double current) {
+    return (int) Math.max(0, Math.min(100, 100 * (current - last) / (next - last)));
   }
 }

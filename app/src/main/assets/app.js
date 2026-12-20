@@ -96,26 +96,20 @@ function replayMotion(node, className) {
   node.classList.add(className);
 }
 
-function weatherIcon(code, isDay) {
-  if (code === 0)
-    return isDay ? ["clear", "Céu limpo"] : ["night", "Noite limpa"];
-  if (code === 1 || code === 2)
-    return [isDay ? "partly" : "night-cloud", "Parcialmente nublado"];
-  if (code === 3) return ["cloud", "Nublado"];
-  if (code === 45 || code === 48) return ["fog", "Neblina"];
-  if (code >= 51 && code <= 57) return ["rain", "Garoa"];
-  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82))
-    return ["rain", "Chuva"];
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-    return ["snow", "Neve"];
-  if (code >= 95 && code <= 99) return ["storm", "Trovoadas"];
-  return ["none", ""];
+function weatherCondition(code, isDay) {
+  if (code === 0) return isDay ? "Céu limpo" : "Noite limpa";
+  if (code === 1 || code === 2) return "Parcialmente nublado";
+  if (code === 3) return "Nublado";
+  if (code === 45 || code === 48) return "Neblina";
+  if (code >= 51 && code <= 57) return "Garoa";
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "Chuva";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Neve";
+  if (code >= 95 && code <= 99) return "Trovoadas";
+  return "";
 }
 
 function update(s) {
   state = s;
-  const windowTheme = s.dashboardTheme === "map";
-  document.body.classList.toggle("theme-map", windowTheme);
   document.body.classList.toggle(
     "spotify-right",
     s.dashboardTheme === "mirrored",
@@ -136,7 +130,6 @@ function update(s) {
   );
   set("network", (s.bluetooth ? "Bluetooth   ·   " : "") + s.network);
   set("car", s.car);
-  set("headerCar", s.car);
   set("street", s.street || "");
   set("speed", s.speed == null ? "—" : s.speed);
   set("title", m.title || "Spotify");
@@ -187,14 +180,6 @@ function update(s) {
   set("today", fmt(s.today, 1) + " km");
   set("trips", s.trips + (s.trips === 1 ? " viagem ›" : " viagens ›"));
   set("temp", s.temp == null ? "—" : s.temp + "°");
-  const [sky, weatherLabel] = weatherIcon(
-    s.weatherCode,
-    s.weatherDay !== false,
-  );
-  if ($("weatherGlyph").dataset.sky !== sky)
-    $("weatherGlyph").dataset.sky = sky;
-  set("weatherCondition", weatherLabel);
-  $("weatherCondition").hidden = !weatherLabel;
   set(
     "range",
     s.temp == null
@@ -207,8 +192,7 @@ function update(s) {
           })
         : "Máx " + s.high + "° · Mín " + s.low + "°",
   );
-  const mapButtonUsesMaps = windowTheme ? s.mapThemeUsesMaps !== false : s.maps;
-  set("navLabel", mapButtonUsesMaps ? "Abrir Google Maps ›" : "Abrir Waze ›");
+  set("navLabel", s.maps ? "Abrir Google Maps ›" : "Abrir Waze ›");
   updateLocalMap(s);
   if (page === "weather") renderWeather();
   if (page === "mapSetup") renderMapSetup();
@@ -230,7 +214,6 @@ function update(s) {
       s.homeDefault,
       s.reducedMotion,
       s.dashboardTheme,
-      s.mapThemeUsesMaps,
     ]);
     if (signature !== lastSettings) {
       lastSettings = signature;
@@ -421,34 +404,31 @@ function oilForm(isNew) {
     box = surface(),
     form = el("form"),
     grid = el("div", null, "form-grid");
+  const currentKm = state.km > 0 || o.id ? Math.floor(state.km || 0) : null;
   if (o.id && !isNew) {
     row(
       box,
-      "Odômetro estimado · " + fmt(state.km, 1) + " km",
+      "Odômetro estimado · " + fmt(currentKm) + " km",
       button("Registrar nova troca", () => oilForm(true), true),
     );
   }
-  const rounded = (n) => Math.round((n || 0) * 1000) / 1000;
   const fields = [
-    ["last", "Km da última troca", isNew ? rounded(state.km) : o.last],
-    [
-      "current",
-      "Km atual do painel",
-      state.km ? rounded(state.km) : o.id ? 0 : null,
-    ],
+    ["last", "Km da última troca", isNew ? currentKm : o.last],
+    ["current", "Km atual do painel", currentKm],
     ["next", "Km da próxima troca", isNew ? null : o.next],
     ["warn", "Avisar quando faltarem (km)", o.warn == null ? 500 : o.warn],
   ];
   for (const [name, label, val] of fields) {
     const wrap = el("label", label),
       input = el("input");
-    input.type = "number";
-    input.step = "any";
-    input.min = "0";
-    input.max = "10000000";
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.pattern = "[0-9]+|[0-9]{1,3}(\\.[0-9]{3})+";
+    input.title = "Use quilômetros inteiros. Exemplo: 141.253";
+    input.maxLength = 11;
     input.required = true;
     input.name = name;
-    if (val != null) input.value = val;
+    if (val != null) input.value = fmt(Math.floor(val));
     wrap.append(input);
     grid.append(wrap);
   }
@@ -460,7 +440,11 @@ function oilForm(isNew) {
   );
   save.type = "submit";
   form.append(
-    el("p", "O GPS soma a distância percorrida à leitura informada.", "muted"),
+    el(
+      "p",
+      "Use quilômetros inteiros. A porcentagem mostra quanto do intervalo já foi rodado.",
+      "muted",
+    ),
     save,
   );
   box.append(form);
@@ -468,8 +452,12 @@ function oilForm(isNew) {
     e.preventDefault();
     const data = { newChange: isNew };
     fields.forEach(
-      ([name]) => (data[name] = Number(form.elements.namedItem(name).value)),
+      ([name]) =>
+        (data[name] = Number(
+          form.elements.namedItem(name).value.replace(/\./g, ""),
+        )),
     );
+    if (currentKm !== null && data.current === currentKm) data.current = null;
     action("oil", JSON.stringify(data));
   };
   if (o.id) box.append(button("Histórico de trocas", () => action("history")));
@@ -565,6 +553,8 @@ function renderWeather() {
   box.append(
     el("h2", s.temp == null ? "Aguardando temperatura" : s.temp + " °C"),
   );
+  const condition = weatherCondition(s.weatherCode, s.weatherDay !== false);
+  if (condition) box.append(el("p", condition));
   if (s.temp != null)
     box.append(
       el("p", "Máxima " + s.high + "° · Mínima " + s.low + "°"),
@@ -747,7 +737,6 @@ function renderSettings() {
     const themes = [
       ["classic", "Spotify à esquerda"],
       ["mirrored", "Spotify à direita"],
-      ["map", "Versão 2 · Mapa amplo"],
     ];
     for (const [key, label] of themes) {
       const selected = (state.dashboardTheme || "classic") === key;
@@ -759,50 +748,13 @@ function renderSettings() {
       control.setAttribute("aria-pressed", String(selected));
       row(box, label, control);
     }
-    box.append(
-      el(
-        "p",
-        "Na Versão 2, há mais espaço para o mapa e o Spotify fica embaixo.",
-        "muted",
-      ),
-      button("Ver dashboard", () => openPage("dash")),
-    );
+    box.append(button("Ver dashboard", () => openPage("dash")));
   } else if (tab === "Navegação") {
     row(
       box,
       "Sinal e precisão",
       button("Diagnóstico do GPS", () => openPage("gpsDiagnostics")),
     );
-    row(
-      box,
-      "Picture-in-picture e janela livre",
-      button("Ver suporte", () => action("windowSupport")),
-    );
-    if (state.dashboardTheme === "map") {
-      choice("GPS do tema Mapa amplo", "mapThemeUsesMaps", [
-        "Waze",
-        "Google Maps",
-      ]);
-      if (state.mapThemeUsesMaps !== false) {
-        row(
-          box,
-          "Picture-in-picture do Google Maps",
-          button("Testar Maps em PiP", () => {
-            openPage("dash");
-            action("mapThemePipTest");
-          }),
-        );
-      } else {
-        row(
-          box,
-          "Janela flutuante",
-          button("Testar Waze", () => {
-            openPage("dash");
-            requestAnimationFrame(openWazeWindow);
-          }),
-        );
-      }
-    }
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
     choice("Lado dos cartões no Waze", "wazeOverlayRight", [
       "Esquerda",
@@ -901,33 +853,11 @@ function renderSettings() {
     );
   }
 }
-function openWazeWindow() {
-  const { left, top, right, bottom } = document
-    .querySelector(".local-map")
-    .getBoundingClientRect();
-  action(
-    "wazeWindow",
-    JSON.stringify({
-      left,
-      top,
-      right,
-      bottom,
-      width: window.innerWidth,
-      height: window.innerHeight,
-    }),
-  );
-}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.page) openPage(d.page);
-  else if (
-    d.act === "navigate" &&
-    b.classList.contains("map-banner") &&
-    state.dashboardTheme === "map"
-  )
-    action("mapThemeNavigate");
   else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);

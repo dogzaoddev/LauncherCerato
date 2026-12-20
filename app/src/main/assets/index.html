@@ -13,7 +13,6 @@
   <body>
     <header>
       <button id="chooseHome" data-perm="home">Usar como tela inicial</button>
-      <strong id="headerCar">Cerato 2012</strong>
       <time id="clock">--:--</time>
       <span id="network"></span>
     </header>
@@ -67,23 +66,23 @@
             ><strong id="car">Cerato 2012</strong
             ><span id="trim">SX3 · automático · Preto</span
             ><span id="street"></span></span
-          ><small class="map-speed-label">VELOCIDADE</small
           ><span class="speed"><b id="speed">—</b><small>KM/H</small></span>
         </button>
         <div class="metrics">
           <button class="panel" data-page="oil">
             <small>TROCA DE ÓLEO</small><b id="oilValue">Cadastrar</b
-            ><progress id="oilBar" max="100" value="0"></progress
+            ><progress
+              id="oilBar"
+              max="100"
+              value="0"
+              aria-label="Intervalo da troca de óleo percorrido"
+            ></progress
             ><span id="oilDetail">Informar quilometragem</span></button
           ><button class="panel" data-page="history">
             <small>HOJE</small><b id="today">0,0 km</b
             ><span id="trips">0 viagens ›</span></button
           ><button class="panel" data-page="weather">
             <small>CLIMA</small><b id="temp">—</b
-            ><span id="weatherGlyph" data-sky="none" aria-hidden="true">
-              <i class="sky-orb"></i><i class="sky-cloud"></i
-              ><i class="sky-precipitation"></i> </span
-            ><span id="weatherCondition"></span
             ><span id="range">Aguardando clima</span>
           </button>
         </div>

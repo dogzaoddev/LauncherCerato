@@ -64,19 +64,25 @@ final class Garage extends SQLiteOpenHelper {
     }
   }
 
-  void saveOil(double last, double current, double next, double warn, boolean newChange) {
+  void saveOil(double last, Double enteredKm, double next, double warn, boolean newChange) {
     if (!(last >= 0
-        && current >= last
         && next > last
         && warn >= 0
         && next <= 10000000
-        && current <= 10000000
-        && warn <= next - last))
-      throw new IllegalArgumentException("Confira as quilometragens e a antecedência.");
+        && warn <= next - last
+        && last == Math.rint(last)
+        && next == Math.rint(next)
+        && warn == Math.rint(warn)
+        && (enteredKm == null || enteredKm == Math.rint(enteredKm))))
+      throw new IllegalArgumentException("Confira as quilometragens inteiras e a antecedência.");
     SQLiteDatabase db = getWritableDatabase();
     db.beginTransaction();
     try {
-      db.execSQL("UPDATE mileage SET km=?", new Object[] {current});
+      double current = enteredKm == null ? km() : enteredKm;
+      if (!(current >= last && current <= 10000000))
+        throw new IllegalArgumentException("Confira o km atual do painel.");
+      if (enteredKm != null)
+        db.execSQL("UPDATE mileage SET km=? WHERE id=1", new Object[] {current});
       if (newChange || number("SELECT COUNT(*) FROM oil") == 0)
         db.execSQL(
             "INSERT INTO oil(day,last,next,warn) VALUES(?,?,?,?)",
@@ -104,7 +110,7 @@ final class Garage extends SQLiteOpenHelper {
             .put("warn", c.getDouble(3))
             .put("alerted", c.getInt(4))
             .put("remaining", Journey.remaining(next, current))
-            .put("percent", Journey.percent(last, next, current));
+            .put("percent", Journey.percentUsed(last, next, current));
       }
     }
     return o;

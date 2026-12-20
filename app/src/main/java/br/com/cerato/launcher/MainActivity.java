@@ -8,7 +8,6 @@ import android.content.*;
 import android.content.pm.*;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.media.AudioDeviceInfo;
@@ -243,103 +242,9 @@ public class MainActivity extends Activity {
   }
 
   private String dashboardTheme() {
-    return prefs.getString(
-        "dashboardTheme", prefs.getBoolean("spotifyOnRight", false) ? "mirrored" : "classic");
-  }
-
-  private boolean mapThemeUsesMaps() {
-    return prefs.getBoolean("mapThemeUsesMaps", true);
-  }
-
-  private void testMapsPip() {
-    if (!"map".equals(dashboardTheme()) || !mapThemeUsesMaps()) return;
-    Intent maps = getPackageManager().getLaunchIntentForPackage(MapOverlay.MAPS);
-    if (maps == null) {
-      toast("Instale o Google Maps para testar o PiP.");
-      return;
-    }
-    String home =
-        isDefaultHome() ? "" : "Primeiro, selecione o Cerato como tela inicial padrão.\n\n";
-    new AlertDialog.Builder(this)
-        .setTitle("Testar Google Maps em PiP")
-        .setMessage(
-            home
-                + "Autorize o Maps nas configurações de PiP do Android. Abra o Maps e"
-                + " inicie a navegação para um destino. Com a rota ativa, pressione o botão"
-                + " Home da central para voltar ao Cerato. Se o Maps entrar em PiP, o Android"
-                + " vai mostrar a janela por cima da dashboard.")
-        .setPositiveButton("Abrir Maps", (dialog, which) -> startActivity(maps))
-        .setNegativeButton("Voltar", null)
-        .show();
-  }
-
-  private void openWazeWindow(JSONObject viewport) throws JSONException {
-    if (!"map".equals(dashboardTheme())) return;
-    Intent waze = getPackageManager().getLaunchIntentForPackage(MapOverlay.WAZE);
-    if (waze == null) {
-      toast("Instale o Waze para testar a janela.");
-      return;
-    }
-    double width = viewport.getDouble("width");
-    double height = viewport.getDouble("height");
-    if (width <= 0 || height <= 0 || web.getWidth() <= 0 || web.getHeight() <= 0) return;
-    Rect bounds =
-        new Rect(
-            windowEdge(viewport.getDouble("left"), width, web.getWidth()),
-            windowEdge(viewport.getDouble("top"), height, web.getHeight()),
-            windowEdge(viewport.getDouble("right"), width, web.getWidth()),
-            windowEdge(viewport.getDouble("bottom"), height, web.getHeight()));
-    if (bounds.isEmpty()) return;
-    int[] origin = new int[2];
-    web.getLocationOnScreen(origin);
-    bounds.offset(origin[0], origin[1]);
-    try {
-      // A handset or head unit can accept the bounds, adjust them, or open fullscreen.
-      startActivity(waze, ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle());
-    } catch (IllegalArgumentException | SecurityException error) {
-      toast("A central recusou a janela. Abrindo o Waze em tela cheia.");
-      startActivity(waze);
-    }
-  }
-
-  private void showWindowSupport() {
-    PackageManager packages = getPackageManager();
-    String pip =
-        packages.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-            ? "disponível no sistema"
-            : "não informado pelo sistema";
-    String freeform =
-        packages.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
-            ? "disponível no sistema"
-            : "não informado pelo sistema";
-    new AlertDialog.Builder(this)
-        .setTitle("Janelas do Android")
-        .setMessage(
-            "Picture-in-picture: "
-                + pip
-                + "\nJanela livre: "
-                + freeform
-                + "\n\nProcure o Google Maps na lista de PiP e confira se está autorizado."
-                + " O aplicativo controla a entrada no modo PiP.")
-        .setPositiveButton(
-            "Configurações de PiP",
-            (dialog, which) -> {
-              try {
-                startActivity(new Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS"));
-              } catch (ActivityNotFoundException | SecurityException ignored) {
-                try {
-                  startActivity(new Intent(Settings.ACTION_SETTINGS));
-                } catch (ActivityNotFoundException | SecurityException error) {
-                  toast("Configurações do Android indisponíveis nesta central.");
-                }
-              }
-            })
-        .setNegativeButton("Fechar", null)
-        .show();
-  }
-
-  private static int windowEdge(double position, double viewportSize, int viewSize) {
-    return (int) Math.round(Math.max(0, Math.min(1, position / viewportSize)) * viewSize);
+    String fallback = prefs.getBoolean("spotifyOnRight", false) ? "mirrored" : "classic";
+    String theme = prefs.getString("dashboardTheme", fallback);
+    return "classic".equals(theme) || "mirrored".equals(theme) ? theme : fallback;
   }
 
   private void sendState() {
@@ -385,7 +290,6 @@ public class MainActivity extends Activity {
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
       s.put("dashboardTheme", dashboardTheme());
-      s.put("mapThemeUsesMaps", mapThemeUsesMaps());
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
@@ -460,23 +364,8 @@ public class MainActivity extends Activity {
         navigate(gpsApp());
         break;
       case "dashboardTheme":
-        if (Arrays.asList("classic", "mirrored", "map").contains(value))
+        if ("classic".equals(value) || "mirrored".equals(value))
           prefs.edit().putString("dashboardTheme", value).apply();
-        break;
-      case "mapThemeNavigate":
-        if ("map".equals(dashboardTheme())) {
-          if (mapThemeUsesMaps()) launch(MapOverlay.MAPS);
-          else navigate(MapOverlay.WAZE);
-        }
-        break;
-      case "mapThemePipTest":
-        testMapsPip();
-        break;
-      case "windowSupport":
-        showWindowSupport();
-        break;
-      case "wazeWindow":
-        openWazeWindow(new JSONObject(value));
         break;
       case "saveFavorites":
         JSONObject favorites = new JSONObject(value);
@@ -571,7 +460,6 @@ public class MainActivity extends Activity {
                   "autoNav",
                   "tabSpeed",
                   "tracking",
-                  "mapThemeUsesMaps",
                   "reducedMotion",
                   MapOverlay.MAPS_RIGHT,
                   MapOverlay.WAZE_RIGHT)
@@ -590,7 +478,7 @@ public class MainActivity extends Activity {
           Garage.of(this)
               .saveOil(
                   j.getDouble("last"),
-                  j.getDouble("current"),
+                  j.isNull("current") ? null : j.getDouble("current"),
                   j.getDouble("next"),
                   j.getDouble("warn"),
                   j.getBoolean("newChange"));

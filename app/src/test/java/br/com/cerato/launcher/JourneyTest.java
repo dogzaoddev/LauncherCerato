@@ -8,11 +8,15 @@ import org.junit.Test;
 
 public class JourneyTest {
   @Test
-  public void oilTracksRemainingInterval() {
+  public void oilTracksDistanceUsedAndRemaining() {
     assertEquals(3600, Journey.remaining(85000, 81400), 0);
-    assertEquals(72, Journey.percent(80000, 85000, 81400));
-    assertEquals(0, Journey.percent(80000, 85000, 85100));
-    assertEquals(100, Journey.percent(80000, 85000, 80000));
+    assertEquals(0, Journey.percentUsed(80000, 85000, 79900));
+    assertEquals(0, Journey.percentUsed(80000, 85000, 80000));
+    assertEquals(20, Journey.percentUsed(80000, 85000, 81000));
+    assertEquals(28, Journey.percentUsed(80000, 85000, 81400));
+    assertEquals(99, Journey.percentUsed(80000, 85000, 84999.5));
+    assertEquals(100, Journey.percentUsed(80000, 85000, 85000));
+    assertEquals(100, Journey.percentUsed(80000, 85000, 85100));
   }
 
   @Test
