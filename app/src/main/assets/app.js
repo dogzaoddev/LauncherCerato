@@ -98,7 +98,12 @@ function replayMotion(node, className) {
 
 function update(s) {
   state = s;
-  document.body.classList.toggle("spotify-right", Boolean(s.spotifyOnRight));
+  const windowTheme = s.dashboardTheme === "map";
+  document.body.classList.toggle("theme-map", windowTheme);
+  document.body.classList.toggle(
+    "spotify-right",
+    s.dashboardTheme === "mirrored",
+  );
   document.documentElement.classList.toggle(
     "reduce-motion",
     Boolean(s.reducedMotion || s.systemReducedMotion),
@@ -115,6 +120,7 @@ function update(s) {
   );
   set("network", (s.bluetooth ? "Bluetooth   ·   " : "") + s.network);
   set("car", s.car);
+  set("headerCar", s.car);
   set("street", s.street || "");
   set("speed", s.speed == null ? "—" : s.speed);
   set("title", m.title || "Spotify");
@@ -177,7 +183,14 @@ function update(s) {
           })
         : "Máx " + s.high + "° · Mín " + s.low + "°",
   );
-  set("navLabel", s.maps ? "Abrir Google Maps ›" : "Abrir Waze ›");
+  set(
+    "navLabel",
+    windowTheme
+      ? "Waze em janela"
+      : s.maps
+        ? "Abrir Google Maps ›"
+        : "Abrir Waze ›",
+  );
   updateLocalMap(s);
   if (page === "weather") renderWeather();
   if (page === "mapSetup") renderMapSetup();
@@ -198,7 +211,7 @@ function update(s) {
       s.notifications,
       s.homeDefault,
       s.reducedMotion,
-      s.spotifyOnRight,
+      s.dashboardTheme,
     ]);
     if (signature !== lastSettings) {
       lastSettings = signature;
@@ -652,7 +665,7 @@ function renderSettings() {
   tabs.setAttribute("aria-label", "Seções das configurações");
   for (const name of [
     "Inicialização",
-    "Dashboard",
+    "Tema",
     "Navegação",
     "Música",
     "Veículo",
@@ -711,12 +724,30 @@ function renderSettings() {
     choice("Registro de viagens pelo GPS", "tracking", ["Desligado", "Ligado"]);
     permission("Localização precisa", "gps", state.gps);
     permission("Avisos de manutenção", "notifications", state.notifications);
-  } else if (tab === "Dashboard") {
-    choice("Layout da dashboard", "spotifyOnRight", [
-      "Spotify à esquerda",
-      "Spotify à direita",
-    ]);
-    box.append(button("Ver dashboard", () => openPage("dash")));
+  } else if (tab === "Tema") {
+    const themes = [
+      ["classic", "Spotify à esquerda"],
+      ["mirrored", "Spotify à direita"],
+      ["map", "Versão 2 · Mapa amplo"],
+    ];
+    for (const [key, label] of themes) {
+      const selected = (state.dashboardTheme || "classic") === key;
+      const control = button(selected ? "Selecionado" : "Selecionar", () =>
+        action("dashboardTheme", key),
+      );
+      control.classList.toggle("selected", selected);
+      control.setAttribute("aria-label", label);
+      control.setAttribute("aria-pressed", String(selected));
+      row(box, label, control);
+    }
+    box.append(
+      el(
+        "p",
+        "Na Versão 2, o botão Waze em janela testa a abertura na área do mapa. O ícone de navegação do rodapé abre o GPS em tela cheia.",
+        "muted",
+      ),
+      button("Ver dashboard", () => openPage("dash")),
+    );
   } else if (tab === "Navegação") {
     row(
       box,
@@ -821,11 +852,33 @@ function renderSettings() {
     );
   }
 }
+function openWazeWindow(button) {
+  const { left, top, right, bottom } = button
+    .closest(".local-map")
+    .getBoundingClientRect();
+  action(
+    "wazeWindow",
+    JSON.stringify({
+      left,
+      top,
+      right,
+      bottom,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }),
+  );
+}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.page) openPage(d.page);
+  else if (
+    d.act === "navigate" &&
+    b.classList.contains("map-banner") &&
+    state.dashboardTheme === "map"
+  )
+    openWazeWindow(b);
   else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);

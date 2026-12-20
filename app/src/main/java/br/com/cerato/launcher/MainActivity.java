@@ -8,6 +8,7 @@ import android.content.*;
 import android.content.pm.*;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.media.AudioDeviceInfo;
@@ -241,6 +242,44 @@ public class MainActivity extends Activity {
     }
   }
 
+  private String dashboardTheme() {
+    return prefs.getString(
+        "dashboardTheme", prefs.getBoolean("spotifyOnRight", false) ? "mirrored" : "classic");
+  }
+
+  private void openWazeWindow(JSONObject viewport) throws JSONException {
+    if (!"map".equals(dashboardTheme())) return;
+    Intent waze = getPackageManager().getLaunchIntentForPackage(MapOverlay.WAZE);
+    if (waze == null) {
+      toast("Instale o Waze para testar a janela.");
+      return;
+    }
+    double width = viewport.getDouble("width");
+    double height = viewport.getDouble("height");
+    if (width <= 0 || height <= 0 || web.getWidth() <= 0 || web.getHeight() <= 0) return;
+    Rect bounds =
+        new Rect(
+            windowEdge(viewport.getDouble("left"), width, web.getWidth()),
+            windowEdge(viewport.getDouble("top"), height, web.getHeight()),
+            windowEdge(viewport.getDouble("right"), width, web.getWidth()),
+            windowEdge(viewport.getDouble("bottom"), height, web.getHeight()));
+    if (bounds.isEmpty()) return;
+    int[] origin = new int[2];
+    web.getLocationOnScreen(origin);
+    bounds.offset(origin[0], origin[1]);
+    try {
+      // A handset or head unit can accept the bounds, adjust them, or open fullscreen.
+      startActivity(waze, ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle());
+    } catch (IllegalArgumentException | SecurityException error) {
+      toast("A central recusou a janela. Abrindo o Waze em tela cheia.");
+      startActivity(waze);
+    }
+  }
+
+  private static int windowEdge(double position, double viewportSize, int viewSize) {
+    return (int) Math.round(Math.max(0, Math.min(1, position / viewportSize)) * viewSize);
+  }
+
   private void sendState() {
     if (!loaded || !active) return;
     try {
@@ -283,7 +322,7 @@ public class MainActivity extends Activity {
       }
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
-      s.put("spotifyOnRight", prefs.getBoolean("spotifyOnRight", false));
+      s.put("dashboardTheme", dashboardTheme());
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
@@ -355,6 +394,13 @@ public class MainActivity extends Activity {
         break;
       case "navigate":
         navigate(gpsApp());
+        break;
+      case "dashboardTheme":
+        if (Arrays.asList("classic", "mirrored", "map").contains(value))
+          prefs.edit().putString("dashboardTheme", value).apply();
+        break;
+      case "wazeWindow":
+        openWazeWindow(new JSONObject(value));
         break;
       case "saveFavorites":
         JSONObject favorites = new JSONObject(value);
@@ -450,7 +496,6 @@ public class MainActivity extends Activity {
                   "tabSpeed",
                   "tracking",
                   "reducedMotion",
-                  "spotifyOnRight",
                   MapOverlay.MAPS_RIGHT,
                   MapOverlay.WAZE_RIGHT)
               .contains(key)) {
