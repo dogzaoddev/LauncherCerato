@@ -247,6 +247,32 @@ public class MainActivity extends Activity {
         "dashboardTheme", prefs.getBoolean("spotifyOnRight", false) ? "mirrored" : "classic");
   }
 
+  private boolean mapThemeUsesMaps() {
+    return prefs.getBoolean("mapThemeUsesMaps", true);
+  }
+
+  private void testMapsPip() {
+    if (!"map".equals(dashboardTheme()) || !mapThemeUsesMaps()) return;
+    Intent maps = getPackageManager().getLaunchIntentForPackage(MapOverlay.MAPS);
+    if (maps == null) {
+      toast("Instale o Google Maps para testar o PiP.");
+      return;
+    }
+    String home =
+        isDefaultHome() ? "" : "Primeiro, selecione o Cerato como tela inicial padrão.\n\n";
+    new AlertDialog.Builder(this)
+        .setTitle("Testar Google Maps em PiP")
+        .setMessage(
+            home
+                + "Autorize o Maps nas configurações de PiP do Android. Abra o Maps e"
+                + " inicie a navegação para um destino. Com a rota ativa, pressione o botão"
+                + " Home da central para voltar ao Cerato. Se o Maps entrar em PiP, o Android"
+                + " vai mostrar a janela por cima da dashboard.")
+        .setPositiveButton("Abrir Maps", (dialog, which) -> startActivity(maps))
+        .setNegativeButton("Voltar", null)
+        .show();
+  }
+
   private void openWazeWindow(JSONObject viewport) throws JSONException {
     if (!"map".equals(dashboardTheme())) return;
     Intent waze = getPackageManager().getLaunchIntentForPackage(MapOverlay.WAZE);
@@ -293,8 +319,8 @@ public class MainActivity extends Activity {
                 + pip
                 + "\nJanela livre: "
                 + freeform
-                + "\n\nPara usar PiP, o aplicativo também precisa oferecer esse modo. Se o Waze"
-                + " aparecer na lista de PiP, verifique se está autorizado.")
+                + "\n\nProcure o Google Maps na lista de PiP e confira se está autorizado."
+                + " O aplicativo controla a entrada no modo PiP.")
         .setPositiveButton(
             "Configurações de PiP",
             (dialog, which) -> {
@@ -359,6 +385,7 @@ public class MainActivity extends Activity {
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
       s.put("dashboardTheme", dashboardTheme());
+      s.put("mapThemeUsesMaps", mapThemeUsesMaps());
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
@@ -435,6 +462,15 @@ public class MainActivity extends Activity {
       case "dashboardTheme":
         if (Arrays.asList("classic", "mirrored", "map").contains(value))
           prefs.edit().putString("dashboardTheme", value).apply();
+        break;
+      case "mapThemeNavigate":
+        if ("map".equals(dashboardTheme())) {
+          if (mapThemeUsesMaps()) launch(MapOverlay.MAPS);
+          else navigate(MapOverlay.WAZE);
+        }
+        break;
+      case "mapThemePipTest":
+        testMapsPip();
         break;
       case "windowSupport":
         showWindowSupport();
@@ -535,6 +571,7 @@ public class MainActivity extends Activity {
                   "autoNav",
                   "tabSpeed",
                   "tracking",
+                  "mapThemeUsesMaps",
                   "reducedMotion",
                   MapOverlay.MAPS_RIGHT,
                   MapOverlay.WAZE_RIGHT)

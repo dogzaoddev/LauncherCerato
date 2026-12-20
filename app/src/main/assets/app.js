@@ -207,14 +207,8 @@ function update(s) {
           })
         : "Máx " + s.high + "° · Mín " + s.low + "°",
   );
-  set(
-    "navLabel",
-    windowTheme
-      ? "Abrir Waze ›"
-      : s.maps
-        ? "Abrir Google Maps ›"
-        : "Abrir Waze ›",
-  );
+  const mapButtonUsesMaps = windowTheme ? s.mapThemeUsesMaps !== false : s.maps;
+  set("navLabel", mapButtonUsesMaps ? "Abrir Google Maps ›" : "Abrir Waze ›");
   updateLocalMap(s);
   if (page === "weather") renderWeather();
   if (page === "mapSetup") renderMapSetup();
@@ -236,6 +230,7 @@ function update(s) {
       s.homeDefault,
       s.reducedMotion,
       s.dashboardTheme,
+      s.mapThemeUsesMaps,
     ]);
     if (signature !== lastSettings) {
       lastSettings = signature;
@@ -784,14 +779,29 @@ function renderSettings() {
       button("Ver suporte", () => action("windowSupport")),
     );
     if (state.dashboardTheme === "map") {
-      row(
-        box,
-        "Janela flutuante",
-        button("Testar Waze", () => {
-          openPage("dash");
-          requestAnimationFrame(openWazeWindow);
-        }),
-      );
+      choice("GPS do tema Mapa amplo", "mapThemeUsesMaps", [
+        "Waze",
+        "Google Maps",
+      ]);
+      if (state.mapThemeUsesMaps !== false) {
+        row(
+          box,
+          "Picture-in-picture do Google Maps",
+          button("Testar Maps em PiP", () => {
+            openPage("dash");
+            action("mapThemePipTest");
+          }),
+        );
+      } else {
+        row(
+          box,
+          "Janela flutuante",
+          button("Testar Waze", () => {
+            openPage("dash");
+            requestAnimationFrame(openWazeWindow);
+          }),
+        );
+      }
     }
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
     choice("Lado dos cartões no Waze", "wazeOverlayRight", [
@@ -917,7 +927,7 @@ document.addEventListener("click", (e) => {
     b.classList.contains("map-banner") &&
     state.dashboardTheme === "map"
   )
-    action("open", packages.waze);
+    action("mapThemeNavigate");
   else if (d.act) action(d.act);
   else if (d.media) action("media", d.media);
   else if (d.open) action("open", packages[d.open]);
