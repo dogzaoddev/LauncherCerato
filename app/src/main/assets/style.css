@@ -798,3 +798,221 @@ select {
     transform: none;
   }
 }
+
+.house-brand,
+.house-speed-label {
+  display: none;
+}
+.radar-warning {
+  border-color: #c77b4b;
+  background: #351e1a;
+}
+.radar-warning small {
+  color: #ffd0a5;
+}
+
+.gryffindor {
+  --red: #d7a95c;
+  --green: #d7a95c;
+  --card: #151014;
+  --house-border: #725439;
+  --house-gold: #e7bf79;
+  background: #0d090c;
+  color: #fff2dc;
+}
+.gryffindor header {
+  border-bottom: 1px solid #533c2a;
+  color: var(--house-gold);
+}
+.gryffindor .house-brand {
+  display: inline-flex;
+  align-items: center;
+  font-family: Georgia, serif;
+  font-size: 1.22rem;
+  font-weight: 700;
+}
+.gryffindor #chooseHome:not([hidden]) + .house-brand {
+  display: none;
+}
+.gryffindor .house-brand img {
+  width: 2em;
+  height: 2em;
+  object-fit: contain;
+  margin-right: 0.4em;
+}
+.gryffindor .dashboard {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2.75fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 11vh);
+  grid-gap: var(--gap);
+  gap: var(--gap);
+  padding-bottom: var(--menu-height);
+}
+.gryffindor .stack {
+  display: contents;
+}
+.gryffindor .local-map {
+  grid-area: 1 / 1 / 2 / 5;
+  border-color: #534639;
+}
+.gryffindor .player {
+  grid-area: 1 / 5 / 3 / 6;
+  grid-template-rows: minmax(0, 1fr) auto 18%;
+  padding: 1.7vh 1.5vw;
+  background: radial-gradient(ellipse at 45% 8%, #612137, #3e101d 53%, #1e0b13);
+  border-color: var(--house-border);
+}
+.gryffindor .record {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 0.7em;
+  min-height: 0;
+  padding-bottom: 0.6em;
+}
+.gryffindor .cover {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--house-border);
+  border-radius: 0.7em;
+  background: #311820 url("griffinoria/library.webp") center / cover no-repeat;
+}
+.gryffindor .cover::before,
+.gryffindor .cover::after,
+.gryffindor .cover i,
+.gryffindor #shuffle,
+.gryffindor #repeat,
+.gryffindor #album,
+.gryffindor .shortcuts,
+.gryffindor .vehicle > span:first-child {
+  display: none;
+}
+.gryffindor .metadata {
+  width: 100%;
+  margin: 0;
+}
+.gryffindor .metadata small {
+  color: var(--house-gold);
+}
+.gryffindor .metadata h1 {
+  font-size: 1.3rem;
+  margin: 0.25em 0 0;
+  -webkit-line-clamp: 1;
+}
+.gryffindor .metadata p {
+  font-size: 1rem;
+  -webkit-line-clamp: 1;
+}
+.gryffindor .transport #play {
+  width: 8.5vh;
+  height: 8.5vh;
+  border: 1px solid var(--house-gold);
+  background: #480f22;
+}
+.gryffindor .transport #play img {
+  filter: brightness(0) invert(1) sepia(1) saturate(2.4);
+}
+.gryffindor .vehicle {
+  grid-area: 2 / 1;
+  display: grid;
+  justify-content: start;
+  align-content: center;
+  padding: 0.4em 0.7em;
+  border: 0;
+  border-radius: 0.7em 0 0 0.7em;
+}
+.gryffindor .house-speed-label {
+  display: block;
+  font-size: 0.71rem;
+  color: #dbc7a7;
+}
+.gryffindor .speed {
+  display: flex;
+  align-items: baseline;
+}
+.gryffindor .speed small {
+  margin-left: 0.35em;
+  letter-spacing: 0;
+  font-size: 0.68rem;
+}
+.gryffindor .speed b,
+.gryffindor .metrics b {
+  font-size: 1.12rem;
+  font-weight: 600;
+}
+.gryffindor .metrics {
+  grid-area: 2 / 2 / 3 / 5;
+  margin-left: calc(-1 * var(--gap));
+  padding-left: var(--gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-gap: 0;
+  gap: 0;
+  border-radius: 0 0.7em 0.7em 0;
+  background: var(--card);
+}
+.gryffindor .metrics button {
+  padding: 0.25em 0.65em;
+  border: 0;
+  border-left: 1px solid #59402f;
+  border-radius: 0;
+}
+.gryffindor .metrics small {
+  letter-spacing: 0;
+  color: #dbc7a7;
+  font-size: 0.7rem;
+}
+.gryffindor .metrics span {
+  font-size: 0.7rem;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gryffindor .metrics progress {
+  margin: 0;
+}
+.gryffindor #oilDetail,
+.gryffindor #trips {
+  display: none;
+}
+.gryffindor .radar-warning small {
+  color: #ffd0a5;
+}
+.gryffindor #navLabel {
+  background: #591c2d;
+  border: 1px solid #bd9054;
+  color: #fff0d9;
+}
+.gryffindor footer {
+  width: 100%;
+  padding: 0 1.8vw;
+  border-top: 1px solid #533c2a;
+}
+.gryffindor footer nav {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.gryffindor footer button {
+  position: relative;
+}
+.gryffindor footer img {
+  width: 1.04em;
+  height: 1.04em;
+  filter: brightness(0) invert(1) sepia(1) saturate(2.4);
+}
+.gryffindor footer .settings-label {
+  display: none;
+}
+.gryffindor footer .current {
+  border: 0;
+}
+.gryffindor footer .current::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1.7em;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--house-gold);
+}

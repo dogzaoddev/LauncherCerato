@@ -111,6 +111,10 @@ function weatherCondition(code, isDay) {
 function update(s) {
   state = s;
   document.body.classList.toggle(
+    "gryffindor",
+    s.dashboardTheme === "gryffindor",
+  );
+  document.body.classList.toggle(
     "spotify-right",
     s.dashboardTheme === "mirrored",
   );
@@ -179,21 +183,38 @@ function update(s) {
   $("oilBar").classList.toggle("due", o.remaining <= o.warn);
   set("today", fmt(s.today, 1) + " km");
   set("trips", s.trips + (s.trips === 1 ? " viagem ›" : " viagens ›"));
-  set("temp", s.temp == null ? "—" : s.temp + "°");
+  const radar = updateLocalMap(s);
+  const weatherCard = $("weatherCard");
+  weatherCard.classList.toggle("radar-warning", Boolean(radar));
+  weatherCard.dataset.page = radar ? "" : "weather";
+  set("weatherLabel", radar ? "RADAR FIXO" : "CLIMA");
+  set(
+    "temp",
+    radar
+      ? radar.limit == null
+        ? "Atenção"
+        : radar.limit + " km/h"
+      : s.temp == null
+        ? "—"
+        : s.temp + "°",
+  );
   set(
     "range",
-    s.temp == null
-      ? "Aguardando clima"
-      : s.weatherTime && Date.now() - s.weatherTime > 3600000
-        ? "Última leitura · " +
-          new Date(s.weatherTime).toLocaleTimeString("pt-BR", {
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : "Máx " + s.high + "° · Mín " + s.low + "°",
+    radar
+      ? radar.distance <= 10
+        ? "No ponto"
+        : fmt(Math.round(radar.distance / 10) * 10) + " m à frente"
+      : s.temp == null
+        ? "Aguardando clima"
+        : s.weatherTime && Date.now() - s.weatherTime > 3600000
+          ? "Última leitura · " +
+            new Date(s.weatherTime).toLocaleTimeString("pt-BR", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "Máx " + s.high + "° · Mín " + s.low + "°",
   );
   set("navLabel", s.maps ? "Abrir Google Maps ›" : "Abrir Waze ›");
-  updateLocalMap(s);
   if (page === "weather") renderWeather();
   if (page === "mapSetup") renderMapSetup();
   if (page === "gpsDiagnostics") updateGpsDiagnostics();
@@ -737,6 +758,7 @@ function renderSettings() {
     const themes = [
       ["classic", "Spotify à esquerda"],
       ["mirrored", "Spotify à direita"],
+      ["gryffindor", "Grifinória"],
     ];
     for (const [key, label] of themes) {
       const selected = (state.dashboardTheme || "classic") === key;
@@ -754,6 +776,13 @@ function renderSettings() {
       box,
       "Sinal e precisão",
       button("Diagnóstico do GPS", () => openPage("gpsDiagnostics")),
+    );
+    box.append(
+      el(
+        "p",
+        "Radares fixos offline no RS · Pardal e © colaboradores do OpenStreetMap (ODbL).",
+        "muted",
+      ),
     );
     choice("Aplicativo de GPS", "maps", ["Waze", "Google Maps"]);
     choice("Lado dos cartões no Waze", "wazeOverlayRight", [

@@ -77,6 +77,13 @@ Durante o download, **Ver progresso** no cartão mostra a etapa, os dados recebi
 
 A seta fica em uma posição fixa e aponta para cima. As ruas se movem e giram conforme a direção do veículo pelo GPS. O mapa aproxima em baixa velocidade e abre a visão na estrada, usando a velocidade do GPS. O cartão avisa se o sinal cair ou se o carro sair da área salva. Ao tocar no mapa, o Cerato abre o Waze ou o Google Maps, conforme a preferência. Os mapas baixados dentro do Google Maps ficam disponíveis para a navegação offline do próprio Google Maps. [Ajuda do Google Maps](https://support.google.com/maps/answer/6291838?hl=pt-BR)
 
-Em **Configurações → Tema**, escolha Spotify à esquerda ou Spotify à direita. O ícone de navegação no rodapé abre o navegador escolhido. Em **Configurações → Navegação → Diagnóstico do GPS**, consulte o estado do sinal, a precisão e o tempo até a primeira posição útil. A contagem de satélites aparece quando a central disponibiliza esse dado.
+Em **Configurações → Tema**, escolha Spotify à esquerda, Spotify à direita ou **Grifinória**. O tema Grifinória mantém os controles do Spotify e usa uma vassoura para indicar a posição no mapa. O ícone de navegação no rodapé abre o navegador escolhido. Em **Configurações → Navegação → Diagnóstico do GPS**, consulte o estado do sinal, a precisão e o tempo até a primeira posição útil. A contagem de satélites aparece quando a central disponibiliza esse dado.
 
 Dados cartográficos © colaboradores do OpenStreetMap, licenciados sob a ODbL. [OpenStreetMap e licença](https://www.openstreetmap.org/copyright)
+
+
+## Alertas offline de radar
+
+O Cerato inclui os registros ativos de radares fixos do pacote RS do Pardal `dados-2026-12-27`. Quando o GPS e o mapa offline identificam uma aproximação pela via, o cartão de clima mostra o radar e a distância. Depois da passagem, volta a exibir o clima. O limite aparece quando cadastrado. O alerta funciona nos três temas e usa o recorte offline selecionado. [Pacote Pardal RS](https://github.com/murkiriel/pardal/releases/tag/dados-2026-12-27)
+
+Dados Pardal e © colaboradores do OpenStreetMap, distribuídos sob a ODbL 1.0. O recorte usado pelo app está em `app/src/main/assets/pardal/` com a licença original do pacote e a lista de fontes. A base pode ter pontos sem limite ou sentido cadastrado. [Licença ODbL](https://opendatacommons.org/licenses/odbl/1-0/)

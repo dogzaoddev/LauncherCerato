@@ -98,6 +98,19 @@ const updateLocalMap = (() => {
   let mapSpan = defaultMapSpan;
   let zoomBand = -1;
   let zoom = null;
+  let gryffindor = false;
+  let fixedRadars = [];
+  let mappedRadars = null;
+  let activeRadar = null;
+  let passedRadar = null;
+
+  fetch("/assets/pardal/fixed-rs.json")
+    .then((response) => (response.ok ? response.json() : []))
+    .then((radars) => {
+      fixedRadars = radars;
+      mappedRadars = null;
+    })
+    .catch(() => {});
 
   function project(lat, lon) {
     return {
@@ -106,12 +119,18 @@ const updateLocalMap = (() => {
     };
   }
 
-  function toFeature(points, style) {
+  function toFeature(points, style, route) {
     if (points.length < 2) return null;
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
+    const offsets = [0];
+    for (let i = 1; i < points.length; i++) {
+      offsets.push(offsets[i - 1] + distance(points[i - 1], points[i]));
+    }
     return {
       points,
+      offsets,
+      route,
       style,
       minX: Math.min.apply(null, xs),
       minY: Math.min.apply(null, ys),
@@ -151,7 +170,11 @@ const updateLocalMap = (() => {
             )
               points.push(project(point.lat, point.lon));
             else {
-              const feature = toFeature(points, style);
+              const feature = toFeature(
+                points,
+                style,
+                way.tags.ref || way.tags.name,
+              );
               if (feature) layers.push(feature);
               points = [];
             }
@@ -160,6 +183,7 @@ const updateLocalMap = (() => {
         if (!layers.some((layer) => layer.style !== 0))
           throw new Error("Mapa sem ruas");
         features = layers.sort((a, b) => a.style - b.style);
+        mappedRadars = null;
         updateStatus();
         requestDraw();
       })
@@ -222,9 +246,8 @@ const updateLocalMap = (() => {
     return ((((b - a + 180) % 360) + 360) % 360) - 180;
   }
 
-  function matchingRoad(point, accuracy, bearing) {
+  function matchingRoad(point, radius, bearing) {
     if (!features) return point;
-    const radius = Math.max(7, Math.min(accuracy + 3, 20));
     let best = point;
     let bestScore = Infinity;
     for (const way of features) {
@@ -261,12 +284,88 @@ const updateLocalMap = (() => {
         if (difference > 55) continue;
         const score = separation + difference / 7;
         if (score < bestScore) {
-          best = candidate;
+          best = {
+            ...candidate,
+            way,
+            along,
+            offset: way.offsets[i - 1] + t * Math.sqrt(length2),
+          };
           bestScore = score;
         }
       }
     }
     return best;
+  }
+
+  function radarDistance(vehicle, radar) {
+    if (
+      radar.direction != null &&
+      Math.abs(angleDelta(vehicle.angle, radar.direction)) > 60
+    )
+      return Infinity;
+    const forward = Math.abs(angleDelta(vehicle.angle, vehicle.along)) <= 90;
+    if (vehicle.way === radar.way)
+      return (radar.offset - vehicle.offset) * (forward ? 1 : -1);
+    if (!vehicle.way.route || vehicle.way.route !== radar.way.route)
+      return Infinity;
+    const from = vehicle.way.points;
+    const to = radar.way.points;
+    const end = forward ? from[from.length - 1] : from[0];
+    const remaining = forward
+      ? vehicle.way.offsets[from.length - 1] - vehicle.offset
+      : vehicle.offset;
+    if (distance(end, to[0]) < 0.5) return remaining + radar.offset;
+    if (distance(end, to[to.length - 1]) < 0.5)
+      return remaining + radar.way.offsets[to.length - 1] - radar.offset;
+    return Infinity;
+  }
+
+  function radarAlert() {
+    if (
+      !features ||
+      !withinArea(fix) ||
+      !(fix.accuracy <= 25) ||
+      !lastFix ||
+      !lastFix.way ||
+      lastFix.angle == null
+    ) {
+      activeRadar = null;
+      return null;
+    }
+    if (!mappedRadars) {
+      mappedRadars = fixedRadars
+        .filter(withinArea)
+        .map((entry) => ({
+          ...entry,
+          ...matchingRoad(project(entry.lat, entry.lon), 24, entry.direction),
+        }))
+        .filter((entry) => entry.way);
+    }
+
+    if (passedRadar && distance(lastFix, passedRadar) > 100) passedRadar = null;
+    if (activeRadar) {
+      const meters = radarDistance(lastFix, activeRadar);
+      if (meters >= -18 && meters <= 450)
+        return { limit: activeRadar.limit, distance: meters };
+      if (
+        meters < -18 ||
+        (meters === Infinity && distance(lastFix, activeRadar) < 42)
+      )
+        passedRadar = activeRadar;
+      activeRadar = null;
+    }
+    if (!(fix.speed >= 2)) return null;
+
+    let nearest = 401;
+    for (const candidate of mappedRadars) {
+      if (passedRadar && distance(passedRadar, candidate) < 40) continue;
+      const meters = radarDistance(lastFix, candidate);
+      if (meters >= 0 && meters < nearest) {
+        activeRadar = candidate;
+        nearest = meters;
+      }
+    }
+    return activeRadar ? { limit: activeRadar.limit, distance: nearest } : null;
   }
 
   function updatePosition(point) {
@@ -301,7 +400,11 @@ const updateLocalMap = (() => {
         Math.PI;
       headingOrigin = raw;
     }
-    const position = matchingRoad(raw, accuracy, angle);
+    const position = matchingRoad(
+      raw,
+      Math.max(7, Math.min(accuracy + 3, 20)),
+      angle,
+    );
     const next = { ...position, angle, fix: point.fix };
     if (stopped && camera && !jump && distance(raw, lastFix) < 12) {
       lastFix = { ...lastFix, fix: point.fix };
@@ -350,6 +453,55 @@ const updateLocalMap = (() => {
 
   function requestDraw() {
     if (!frameId) frameId = window.requestAnimationFrame(draw);
+  }
+
+  function drawBroom(time) {
+    ctx.rotate(Math.PI / 10);
+    const pulse = reducedMotion ? 0 : time / 320;
+    for (let i = 0; i < 7; i++) {
+      ctx.globalAlpha = 0.22 + 0.5 * Math.pow(Math.sin(pulse + i), 2);
+      ctx.fillStyle = "#ffc35e";
+      ctx.beginPath();
+      ctx.arc(
+        Math.sin(i * 2.2) * (2 + i),
+        12 + i * 2.9,
+        i % 3 === 0 ? 1.35 : 0.75,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#bd773f";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(0, 8);
+    ctx.stroke();
+    ctx.strokeStyle = "#f4c180";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-0.65, -15);
+    ctx.lineTo(-0.65, 8);
+    ctx.stroke();
+    ctx.fillStyle = "#bc762d";
+    ctx.beginPath();
+    ctx.moveTo(-2.4, 3);
+    ctx.quadraticCurveTo(-5, 9, -7, 16);
+    ctx.quadraticCurveTo(0, 14, 6, 17);
+    ctx.quadraticCurveTo(4, 7, 2.4, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#ffd082";
+    for (let strand = -3; strand <= 3; strand++) {
+      ctx.beginPath();
+      ctx.moveTo(strand / 2, 4);
+      ctx.quadraticCurveTo(strand / 2, 8, strand * 1.65, 15);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fae2a1";
+    ctx.fillRect(-3, 3, 6, 2.4);
   }
 
   function draw(time) {
@@ -440,9 +592,14 @@ const updateLocalMap = (() => {
     ctx.save();
     ctx.translate(anchorX, anchorY);
     ctx.beginPath();
-    ctx.arc(0, 0, 13, 0, 2 * Math.PI);
-    ctx.fillStyle = "rgba(255,119,82,.30)";
+    ctx.arc(0, 0, gryffindor ? 18 : 13, 0, 2 * Math.PI);
+    ctx.fillStyle = gryffindor ? "rgba(148,49,49,.45)" : "rgba(255,119,82,.30)";
     ctx.fill();
+    if (gryffindor) {
+      drawBroom(time);
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     ctx.moveTo(0, -9);
     ctx.lineTo(6, 6);
@@ -461,6 +618,7 @@ const updateLocalMap = (() => {
   document.addEventListener("visibilitychange", requestDraw);
 
   return (state) => {
+    gryffindor = state.dashboardTheme === "gryffindor";
     const nextArea = state.mapRegion || defaultRegion;
     const key = nextArea.id + ":" + (state.offlineMapRevision || 0);
     const newPhase = state.offlineMap || "missing";
@@ -469,6 +627,9 @@ const updateLocalMap = (() => {
       area = nextArea;
       metersLon = 111320 * Math.cos((area.lat * Math.PI) / 180);
       features = null;
+      mappedRadars = null;
+      activeRadar = null;
+      passedRadar = null;
       camera = null;
       lastFix = null;
       headingOrigin = null;
@@ -502,5 +663,6 @@ const updateLocalMap = (() => {
       updateZoom(fix);
     }
     requestDraw();
+    return radarAlert();
   };
 })();

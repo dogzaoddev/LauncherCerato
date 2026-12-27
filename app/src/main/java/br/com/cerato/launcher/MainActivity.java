@@ -244,7 +244,11 @@ public class MainActivity extends Activity {
   private String dashboardTheme() {
     String fallback = prefs.getBoolean("spotifyOnRight", false) ? "mirrored" : "classic";
     String theme = prefs.getString("dashboardTheme", fallback);
-    return "classic".equals(theme) || "mirrored".equals(theme) ? theme : fallback;
+    return validTheme(theme) ? theme : fallback;
+  }
+
+  private static boolean validTheme(String theme) {
+    return "classic".equals(theme) || "mirrored".equals(theme) || "gryffindor".equals(theme);
   }
 
   private void sendState() {
@@ -364,8 +368,7 @@ public class MainActivity extends Activity {
         navigate(gpsApp());
         break;
       case "dashboardTheme":
-        if ("classic".equals(value) || "mirrored".equals(value))
-          prefs.edit().putString("dashboardTheme", value).apply();
+        if (validTheme(value)) prefs.edit().putString("dashboardTheme", value).apply();
         break;
       case "saveFavorites":
         JSONObject favorites = new JSONObject(value);
