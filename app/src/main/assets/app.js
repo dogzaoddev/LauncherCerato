@@ -109,6 +109,7 @@ function weatherCondition(code, isDay) {
 }
 
 function update(s) {
+  document.body.classList.toggle("horizonte", s.dashboardTheme === "horizonte");
   state = s;
   document.body.classList.toggle(
     "gryffindor",
@@ -759,6 +760,7 @@ function renderSettings() {
       ["classic", "Spotify à esquerda"],
       ["mirrored", "Spotify à direita"],
       ["gryffindor", "Grifinória"],
+      ["horizonte", "Horizonte"],
     ];
     for (const [key, label] of themes) {
       const selected = (state.dashboardTheme || "classic") === key;

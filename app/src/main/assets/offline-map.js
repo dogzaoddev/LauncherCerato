@@ -542,8 +542,9 @@ const updateLocalMap = (() => {
     ctx.fillRect(0, 0, w, h);
     if (!features) return;
     const scale = h / mapSpan;
-    const anchorX = w * 0.69;
-    const anchorY = h * 0.53;
+    const panorama = document.body.classList.contains("horizonte");
+    const anchorX = w * (panorama ? 0.5 : 0.69);
+    const anchorY = h * (panorama ? 0.46 : 0.53);
     const {
       x: cameraX,
       y: cameraY,

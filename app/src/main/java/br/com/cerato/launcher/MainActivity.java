@@ -248,7 +248,8 @@ public class MainActivity extends Activity {
   }
 
   private static boolean validTheme(String theme) {
-    return "classic".equals(theme) || "mirrored".equals(theme) || "gryffindor".equals(theme);
+    return "classic".equals(theme) || "mirrored".equals(theme) || "gryffindor".equals(theme)
+        || "horizonte".equals(theme);
   }
 
   private void sendState() {

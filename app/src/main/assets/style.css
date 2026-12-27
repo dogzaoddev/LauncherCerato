@@ -1016,3 +1016,170 @@ select {
   border-radius: 2px;
   background: var(--house-gold);
 }
+
+.waze-launch {
+  display: none;
+}
+.horizonte .dashboard {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 36vw 31vw;
+  grid-template-rows: 19vh;
+  justify-content: center;
+  align-content: end;
+  gap: 1vw;
+  padding-bottom: 12vh;
+}
+.horizonte .stack {
+  display: contents;
+}
+.horizonte .local-map {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: none;
+  border-radius: 0;
+}
+.horizonte .map-banner {
+  background: linear-gradient(transparent 54%, #050e17db 100%);
+  align-items: flex-start;
+  padding: 20vh 2vw;
+}
+.horizonte .map-summary {
+  width: 35%;
+}
+.horizonte .map-navigation {
+  bottom: 13vh;
+  left: 1vw;
+  flex-direction: column;
+  gap: 1vh;
+}
+.horizonte #mapGpsStatus {
+  margin: 0;
+}
+.horizonte #navLabel {
+  font-size: 1.5vw;
+  background: #172636;
+}
+.horizonte #downloadLocalMap,
+.horizonte #mapGpsSetup {
+  top: 20vh;
+}
+.horizonte .map-credit {
+  left: 1vw;
+  right: auto;
+}
+.horizonte .vehicle,
+.horizonte .metrics {
+  position: absolute;
+  top: 1vh;
+  height: 17vh;
+}
+.horizonte .vehicle {
+  left: 1vw;
+  width: 42vw;
+}
+.horizonte .metrics {
+  right: 1vw;
+  width: 55vw;
+}
+.horizonte .metrics button {
+  padding: 1vh 1vw;
+}
+.horizonte .vehicle > span:first-child {
+  min-width: 0;
+}
+.horizonte .vehicle span span,
+.horizonte .metrics span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.horizonte .player,
+.horizonte .shortcuts,
+.horizonte .vehicle,
+.horizonte .metrics .panel:not(.radar-warning) {
+  background: #0a1625ee;
+  border: 1px solid #abcfee40;
+  border-radius: 2.5vh;
+  box-shadow: 0 1vh 3vh #03101955;
+}
+.horizonte .player {
+  padding: 1.3vh 1vw;
+  grid-template: 1fr 0.6vh / 55% 45%;
+  align-items: center;
+  background: linear-gradient(120deg, #123932fa, #0a1625fa);
+}
+.horizonte .cover {
+  width: min(10vh, 6vw);
+  height: min(10vh, 6vw);
+}
+.horizonte .metadata {
+  margin-left: 0.75vw;
+  align-self: center;
+}
+.horizonte .metadata h1,
+.horizonte .metadata p {
+  font-size: 2.55vh;
+  -webkit-line-clamp: 1;
+}
+.horizonte .metadata p {
+  font-size: 2vh;
+}
+.horizonte #album,
+.horizonte .timeline div,
+.horizonte #repeat,
+.horizonte #shuffle {
+  display: none;
+}
+.horizonte .timeline {
+  grid-area: 2 / 1 / 3 / 3;
+  margin: 0;
+}
+.horizonte #progress {
+  display: block;
+  height: 0.5vh;
+}
+.horizonte .transport {
+  grid-area: 1 / 2;
+  height: 100%;
+}
+.horizonte .transport button {
+  width: 30%;
+}
+.horizonte #play {
+  width: min(8vh, 5vw);
+  height: min(8vh, 5vw);
+}
+.horizonte .shortcuts {
+  padding: 1vh 0.5vw;
+  gap: 0;
+}
+.horizonte .shortcuts button {
+  background: transparent;
+  border: none;
+}
+.horizonte .waze-launch {
+  position: absolute;
+  right: 1vw;
+  bottom: 1.5vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  width: 17vw;
+  height: 8vh;
+  background: #75dfff;
+  color: #052139;
+  font-size: 1.6vw;
+  font-weight: 700;
+  border-radius: 4vh;
+}
+.horizonte #dash:not([hidden]) ~ footer {
+  position: relative;
+  justify-self: center;
+  width: 60vw;
+  padding: 0;
+}
