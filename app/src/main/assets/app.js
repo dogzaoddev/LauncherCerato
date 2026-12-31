@@ -50,6 +50,17 @@ let state = {
   historyData,
   previousTrack = "",
   lastMapSetup = "";
+let navigationCollapsed = false, navigationReturnTheme = "classic";
+function navigationLayout() {
+  const active = state.dashboardTheme === "navigation" && page === "dash";
+  document.body.classList.toggle("navigation-dash", active);
+  document.body.classList.toggle("navigation-right", active && state.wazeOverlayRight === true);
+  document.body.classList.toggle("navigation-map-only", active && navigationCollapsed);
+  document.body.style.setProperty("--navigation-shade", String(Math.max(.55, Math.min(.96, .55 + (Number(state.shade ?? 70) / 100) * .41))));
+  $("navigationToggle").setAttribute("aria-expanded", String(!navigationCollapsed));
+  $("navigationToggle").textContent = navigationCollapsed ? "Mostrar cartões" : "◉  Esconder (só mapa)";
+}
+
 function icon(button, name) {
   if (button.dataset.drawn === name) return;
   const img = el("img");
@@ -110,7 +121,10 @@ function weatherCondition(code, isDay) {
 
 function update(s) {
   document.body.classList.toggle("horizonte", s.dashboardTheme === "horizonte");
+  if (s.dashboardTheme !== "navigation" && state.dashboardTheme === "navigation") navigationCollapsed = false;
+  if (s.dashboardTheme === "navigation" && state.dashboardTheme && state.dashboardTheme !== "navigation") navigationReturnTheme = state.dashboardTheme;
   state = s;
+  navigationLayout();
   document.body.classList.toggle(
     "gryffindor",
     s.dashboardTheme === "gryffindor",
@@ -185,6 +199,8 @@ function update(s) {
   set("today", fmt(s.today, 1) + " km");
   set("trips", s.trips + (s.trips === 1 ? " viagem ›" : " viagens ›"));
   const radar = updateLocalMap(s);
+  set("navigationGps", $("mapGpsStatus").textContent + " · " + (s.offlineMap === "ready" ? ($("mapStatus").textContent || "Mapa offline") : "Mapa não disponível"));
+  set("navigationClock", $("clock").textContent);
   const weatherCard = $("weatherCard");
   weatherCard.classList.toggle("radar-warning", Boolean(radar));
   weatherCard.dataset.page = radar ? "" : "weather";
@@ -277,6 +293,7 @@ const headings = {
 function openPage(p) {
   if (p !== "dash" && !headings[p]) return;
   page = p;
+  navigationLayout();
   if (p === "mapSetup") lastMapSetup = "";
   $("content").classList.toggle("settings-layout", p === "settings");
   $("dash").hidden = p !== "dash";
@@ -761,6 +778,7 @@ function renderSettings() {
       ["mirrored", "Spotify à direita"],
       ["gryffindor", "Grifinória"],
       ["horizonte", "Horizonte"],
+      ["navigation", "Navegação"],
     ];
     for (const [key, label] of themes) {
       const selected = (state.dashboardTheme || "classic") === key;
@@ -901,5 +919,7 @@ $("play").onclick = () =>
       ? action("open", packages.spotify)
       : action("permission", "media");
 $("back").onclick = backPage;
+$("navigationToggle").onclick = () => { navigationCollapsed = !navigationCollapsed; navigationLayout(); window.dispatchEvent(new Event("resize")); };
+$("navigationExit").onclick = () => action("dashboardTheme", navigationReturnTheme);
 openPage("dash");
 action("ready");

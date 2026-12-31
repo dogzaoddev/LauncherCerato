@@ -19,6 +19,8 @@ public class DriveService extends Service implements LocationListener {
   private static long searchStarted = -1;
   private static long firstFixSeconds = -1;
   private static Location latestReading;
+  // Last known position is a UI-only hint; never seed fix or trip anchor from it.
+  private static Location lastKnownPosition;
   private static int satellitesVisible = -1, satellitesUsed = -1;
   private final GnssStatus.Callback satelliteStatus =
       new GnssStatus.Callback() {
@@ -72,7 +74,10 @@ public class DriveService extends Service implements LocationListener {
     if (manager == null) {
       manager = getSystemService(LocationManager.class);
       try {
-        if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) beginSearch();
+        if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+          beginSearch();
+          lastKnownPosition = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+        }
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this);
       } catch (IllegalArgumentException | SecurityException e) {
         stopSelf();
@@ -86,7 +91,8 @@ public class DriveService extends Service implements LocationListener {
         // Some head units supply positions without exposing satellite status.
       }
     }
-    return START_NOT_STICKY;
+    // Let Android restore an active tracking session after reclaiming the process.
+    return START_STICKY;
   }
 
   public void onLocationChanged(Location point) {
@@ -97,6 +103,7 @@ public class DriveService extends Service implements LocationListener {
     if (firstFixSeconds < 0)
       firstFixSeconds = (SystemClock.elapsedRealtime() - searchStarted) / 1000;
     fix = latestReading;
+    lastKnownPosition = new Location(latestReading);
     Conditions.update(this, point);
     if (anchor == null) {
       anchor = point;
@@ -186,6 +193,13 @@ public class DriveService extends Service implements LocationListener {
     return recent(fix);
   }
 
+  static Location cachedPosition() {
+    Location cached = lastKnownPosition;
+    if (searchStarted < 0 || cached == null || !cached.hasAccuracy() || cached.getAccuracy() > 50) return null;
+    long age = SystemClock.elapsedRealtime() - cached.getElapsedRealtimeNanos() / 1_000_000;
+    return age >= 0 && age <= 120_000 ? new Location(cached) : null;
+  }
+
   public void onProviderDisabled(String name) {
     fix = null;
     latestReading = null;
@@ -195,7 +209,7 @@ public class DriveService extends Service implements LocationListener {
   }
 
   public void onProviderEnabled(String name) {
-    beginSearch();
+    if (LocationManager.GPS_PROVIDER.equals(name)) beginSearch();
   }
 
   public void onStatusChanged(String p, int s, Bundle b) {}

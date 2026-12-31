@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
 
   private static boolean validTheme(String theme) {
     return "classic".equals(theme) || "mirrored".equals(theme) || "gryffindor".equals(theme)
-        || "horizonte".equals(theme);
+        || "horizonte".equals(theme) || "navigation".equals(theme);
   }
 
   private void sendState() {
@@ -291,6 +291,9 @@ public class MainActivity extends Activity {
         if (l.hasSpeed()) s.put("speed", Math.round(l.getSpeed() * 3.6));
         if (System.currentTimeMillis() - prefs.getLong("streetTime", 0) < 300000)
           s.put("street", prefs.getString("street", ""));
+      } else {
+        Location cached = DriveService.cachedPosition();
+        if (cached != null) s.put("cachedMapPosition", new JSONObject().put("lat", cached.getLatitude()).put("lon", cached.getLongitude()).put("accuracy", cached.getAccuracy()).put("fix", cached.getElapsedRealtimeNanos() / 1_000_000));
       }
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));

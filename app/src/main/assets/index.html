@@ -21,6 +21,9 @@
     </header>
     <main id="dash" class="dashboard">
       <button class="waze-launch" data-open="waze"><img src="icons/map.png" alt="" />Abrir Waze</button>
+      <div class="navigation-status"><span id="navigationGps">GPS desconectado · Mapa offline</span><time id="navigationClock">--:--</time></div>
+      <button type="button" id="navigationToggle" class="navigation-toggle panel" aria-expanded="true">◉ Esconder (só mapa)</button>
+      <div class="navigation-controls"><button type="button" class="panel" data-page="settings" aria-label="Configurações do Cerato">⌂ Cerato</button><button type="button" class="panel" id="navigationExit">× Sair do modo</button></div>
       <section class="player panel">
         <div class="record">
           <button

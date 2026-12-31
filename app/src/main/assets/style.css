@@ -1183,3 +1183,59 @@ select {
   width: 60vw;
   padding: 0;
 }
+
+/* Navegação: mapa offline com os controles da sobreposição. */
+.navigation-status,.navigation-controls,.navigation-toggle {display:none;}
+body.navigation-dash {grid-template-rows:1fr;--nav-left:1.1vw;--nav-right:auto;--nav-open-left:auto;--nav-open-right:1.1vw;--nav-angle:90deg;--nav-width:29vw;}
+body.navigation-dash.navigation-right {--nav-left:auto;--nav-right:1.1vw;--nav-open-left:1.1vw;--nav-open-right:auto;--nav-angle:270deg;}
+.navigation-dash header,.navigation-dash footer{display:none;}
+.navigation-dash .dashboard{grid-area:1/1/2/2;position:relative;isolation:isolate;display:block;padding:0;margin:0;overflow:hidden;}
+.navigation-dash .stack{display:contents;}
+.navigation-dash .local-map{position:absolute;inset:0;z-index:-1;border:0;border-radius:0;}
+.navigation-dash .map-banner{background:linear-gradient(var(--nav-angle),rgba(5,9,12,var(--navigation-shade,.86)) 0%,rgba(5,9,12,var(--navigation-shade,.86)) 24%,rgba(5,9,12,.48) 43%,rgba(5,9,12,.16) 59%,transparent 77%);align-items:flex-start;padding:13vh 35vw;}
+.navigation-dash .map-summary{width:100%;}
+.navigation-dash .map-navigation{bottom:3vh;left:36vw;}
+.navigation-dash.navigation-right .map-navigation{left:auto;right:36vw;}
+.navigation-dash #navLabel,.navigation-dash #mapGpsStatus{display:none;}
+.navigation-dash #downloadLocalMap,.navigation-dash #mapGpsSetup{top:10vh;right:var(--nav-open-right);left:var(--nav-open-left);}
+.navigation-dash .map-credit{bottom:.7vh;left:var(--nav-open-left);right:var(--nav-open-right);}
+.navigation-dash .navigation-status{display:flex;align-items:center;gap:1vw;position:absolute;top:1.7vh;left:var(--nav-open-left);right:var(--nav-open-right);z-index:2;font-size:2.4vh;pointer-events:none;}
+.navigation-dash .navigation-status span,.navigation-dash .navigation-status time{background:#0b1519e8;border-radius:3vh;padding:.8vh 1vw;color:#f8faf9;}
+.navigation-dash .navigation-status time{font-weight:600;}
+.navigation-dash .vehicle,.navigation-dash .player,.navigation-dash .metrics,.navigation-dash .navigation-controls,.navigation-dash .navigation-toggle{position:absolute;left:var(--nav-left);right:var(--nav-right);width:var(--nav-width);z-index:1;}
+.navigation-dash .vehicle,.navigation-dash .metrics .panel:not(.radar-warning),.navigation-dash .navigation-controls .panel,.navigation-dash .navigation-toggle{background:#11151bee;border:1px solid #b6c3d025;border-radius:2.5vh;}
+.navigation-dash .vehicle{top:2.5vh;height:22vh;display:flex;flex-direction:column-reverse;align-items:flex-start;justify-content:center;padding:1.6vh 2vw;}
+.navigation-dash .vehicle strong,.navigation-dash #trim,.navigation-dash .house-speed-label{display:none;}
+.navigation-dash .vehicle > span:first-child{min-width:0;max-width:100%;display:block;}
+.navigation-dash #street{font-size:3.2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;}
+.navigation-dash .speed{display:flex;align-items:baseline;gap:.65em;text-align:left;}
+.navigation-dash .speed b{font-size:12vh;font-weight:600;}
+.navigation-dash .speed small{font-size:3.8vh;text-transform:lowercase;letter-spacing:0;}
+.navigation-dash .player{top:26.5vh;height:34vh;border-radius:2.5vh;padding:2.1vh 1.5vw;border:1px solid #cb687642;background:linear-gradient(145deg,#5d2033,#25141e 75%,#111019);grid-template-rows:60% 10% 1fr;}
+.navigation-dash .cover{width:min(14vh,9vw);height:min(14vh,9vw);box-shadow:none;}
+.navigation-dash .metadata{margin-left:1.4vw;align-self:center;}
+.navigation-dash .metadata small{color:#3bd482;letter-spacing:0;font-size:2.15vh;}
+.navigation-dash .metadata h1{font-size:3.3vh;margin:.45vh 0;}
+.navigation-dash .metadata p{font-size:2.7vh;}
+.navigation-dash #album,.navigation-dash .timeline div,.navigation-dash #repeat,.navigation-dash #shuffle{display:none;}
+.navigation-dash #progress{height:.7vh;}
+.navigation-dash .transport{height:100%;}
+.navigation-dash #play{width:min(7vh,5vw);height:min(7vh,5vw);}
+.navigation-dash .transport button{height:70%;}
+.navigation-dash .metrics{top:62.5vh;height:15vh;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65vw;}
+.navigation-dash .metrics button{padding:.65vh .4vw;align-items:center;text-align:center;gap:.3vh;overflow:hidden;}
+.navigation-dash .metrics small{font-size:2.05vh;letter-spacing:0;text-align:center;}
+.navigation-dash .metrics b{font-size:3.45vh;white-space:nowrap;}
+.navigation-dash .metrics span{font-size:1.65vh;text-align:center;}
+.navigation-dash #oilBar,.navigation-dash #oilDetail,.navigation-dash #trips,.navigation-dash #weatherCard:not(.radar-warning) #range{display:none;}
+.navigation-dash .radar-warning b{font-size:2.5vh;}
+.navigation-dash .navigation-toggle{top:79.5vh;height:7vh;display:block;font-size:2.6vh;font-weight:600;}
+.navigation-dash .navigation-controls{top:88.5vh;height:8.5vh;display:grid;grid-template-columns:1fr 1fr;gap:.7vw;}
+.navigation-dash .navigation-controls button{font-size:2.6vh;font-weight:600;}
+.navigation-dash .shortcuts,.navigation-dash .waze-launch{display:none;}
+.navigation-dash.navigation-map-only .map-banner{background:none;}
+.navigation-dash.navigation-map-only .player,.navigation-dash.navigation-map-only .vehicle,.navigation-dash.navigation-map-only .navigation-controls{display:none;}
+.navigation-dash.navigation-map-only .navigation-toggle{top:46vh;width:12vw;height:12vh;}
+.navigation-dash.navigation-map-only .metrics{display:block;pointer-events:none;width:15vw;left:var(--nav-open-left);right:var(--nav-open-right);top:10vh;}
+.navigation-dash.navigation-map-only .metrics button:not(.radar-warning){display:none;}
+.navigation-dash.navigation-map-only .metrics .radar-warning{display:flex;height:13vh;width:100%;}

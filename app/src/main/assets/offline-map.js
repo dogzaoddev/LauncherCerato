@@ -88,6 +88,9 @@ const updateLocalMap = (() => {
   let loadFailed = false;
   let fix = null;
   let lastFix = null;
+  let lastVisual = null;
+  let cachedFix = null;
+  let positionUncertain = false;
   let camera = null;
   let headingOrigin = null;
   let movement = null;
@@ -223,7 +226,9 @@ const updateLocalMap = (() => {
                   : "";
     if (status.textContent !== message) status.textContent = message;
     status.hidden = !message;
-    const gpsMessage = fix ? "GPS ao vivo" : "GPS desconectado";
+    const gpsMessage = fix
+      ? (positionUncertain ? "GPS ao vivo · rua incerta" : "GPS ao vivo")
+      : withinArea(cachedFix) ? "Última posição · buscando satélites" : "GPS desconectado";
     if (gpsStatus.textContent !== gpsMessage)
       gpsStatus.textContent = gpsMessage;
     gpsStatus.classList.toggle("connected", Boolean(fix));
@@ -246,7 +251,7 @@ const updateLocalMap = (() => {
     return ((((b - a + 180) % 360) + 360) % 360) - 180;
   }
 
-  function matchingRoad(point, radius, bearing) {
+  function matchingRoad(point, radius, bearing, previous = null) {
     if (!features) return point;
     let best = point;
     let bestScore = Infinity;
@@ -282,7 +287,10 @@ const updateLocalMap = (() => {
                 Math.abs(angleDelta(bearing, along + 180)),
               );
         if (difference > 55) continue;
-        const score = separation + difference / 7;
+        // Prefer a continuing road only by a bounded amount; nearby parallel roads
+        // still win clearly better GPS/heading matches.
+        const continuity = previous && previous.way === way ? Math.min(5, radius / 4) : 0;
+        const score = separation + difference / 7 - continuity;
         if (score < bestScore) {
           best = {
             ...candidate,
@@ -368,12 +376,66 @@ const updateLocalMap = (() => {
     return activeRadar ? { limit: activeRadar.limit, distance: nearest } : null;
   }
 
+  function atOffset(way, offset) {
+    offset = Math.max(0, Math.min(way.offsets[way.offsets.length - 1], offset));
+    // A segment lookup keeps animation on the roadway, including its bends.
+    let lo = 1, hi = way.offsets.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (way.offsets[mid] < offset) lo = mid + 1; else hi = mid;
+    }
+    const i = lo, a = way.points[i - 1], b = way.points[i];
+    const length = way.offsets[i] - way.offsets[i - 1];
+    const t = length > 0 ? (offset - way.offsets[i - 1]) / length : 0;
+    return { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), way, offset };
+  }
+
+  function roadPath(from, to) {
+    if (!from || !from.way || !to.way) return null;
+    if (from.way === to.way) return [
+      { way: to.way, start: from.offset, end: to.offset }
+    ];
+    const a = from.way, b = to.way;
+    let best = null, bestLength = Infinity;
+    for (const i of [0, a.points.length - 1])
+      for (const j of [0, b.points.length - 1]) {
+        if (distance(a.points[i], b.points[j]) > 0.75) continue;
+        const length = Math.abs(a.offsets[i] - from.offset) + Math.abs(to.offset - b.offsets[j]);
+        if (length < bestLength) {
+          bestLength = length;
+          best = [
+            { way: a, start: from.offset, end: a.offsets[i] },
+            { way: b, start: b.offsets[j], end: to.offset },
+          ];
+        }
+      }
+    // Do not fly across disconnected geometry or animate a large detour.
+    return bestLength <= Math.max(30, distance(from, to) * 3 + 20) ? best : null;
+  }
+
+  function positionOnPath(path, progress) {
+    let remaining = path.reduce((sum, leg) => sum + Math.abs(leg.end - leg.start), 0) * progress;
+    for (const leg of path) {
+      const length = Math.abs(leg.end - leg.start);
+      if (remaining <= length) return atOffset(leg.way, mix(leg.start, leg.end, length ? remaining / length : 1));
+      remaining -= length;
+    }
+    const last = path[path.length - 1];
+    return atOffset(last.way, last.end);
+  }
+
   function updatePosition(point) {
     if (!withinArea(point)) {
       camera = null;
       lastFix = null;
+      lastVisual = null;
+      positionUncertain = false;
       headingOrigin = null;
       movement = null;
+      if (!point && withinArea(cachedFix)) {
+        const cached = matchingRoad(project(cachedFix.lat, cachedFix.lon), 25, null);
+        camera = { ...cached, angle: 0 };
+      }
       return;
     }
     if (lastFix && lastFix.fix >= point.fix) return;
@@ -400,29 +462,38 @@ const updateLocalMap = (() => {
         Math.PI;
       headingOrigin = raw;
     }
-    const position = matchingRoad(
-      raw,
-      Math.max(7, Math.min(accuracy + 3, 20)),
-      angle,
-    );
-    const next = { ...position, angle, fix: point.fix };
-    if (stopped && camera && !jump && distance(raw, lastFix) < 12) {
+    // Keep the pre-existing stricter road match for radar alerts.
+    const radarPosition = matchingRoad(raw, Math.max(7, Math.min(accuracy + 3, 20)), angle);
+    const visual = matchingRoad(raw, Math.max(9, Math.min(accuracy + 5, 28)),
+      stopped ? null : angle, jump ? null : lastVisual);
+    if (stopped && camera && !jump && lastFix && distance(raw, lastFix) < 12 &&
+        lastVisual && lastVisual.way && visual.way) {
       lastFix = { ...lastFix, fix: point.fix };
       return;
     }
-    if (reducedMotion || jump) {
+    lastFix = { ...radarPosition, angle, fix: point.fix };
+    positionUncertain = !visual.way || accuracy > 40;
+    if (positionUncertain) {
+      lastVisual = null;
+      movement = null;
+      if (!camera || jump) camera = { ...raw, angle: angle ?? 0 };
+      return;
+    }
+    const next = { ...visual, angle: angle ?? 0, fix: point.fix };
+    const path = !jump && roadPath(camera, next);
+    if (reducedMotion || !path) {
       camera = next;
       movement = null;
     } else {
-      // Each update starts from the currently displayed position and heading.
       movement = {
         start: performance.now(),
         duration: Math.max(450, Math.min(1450, interval + 100)),
         from: camera,
         to: next,
+        path,
       };
     }
-    lastFix = next;
+    lastVisual = next;
   }
 
   function updateZoom(point) {
@@ -513,8 +584,7 @@ const updateLocalMap = (() => {
       const { start, duration, from, to } = movement;
       const progress = Math.max(0, Math.min(1, (time - start) / duration));
       camera = {
-        x: mix(from.x, to.x, progress),
-        y: mix(from.y, to.y, progress),
+        ...positionOnPath(movement.path, progress),
         angle: from.angle + angleDelta(from.angle, to.angle) * progress,
       };
       if (progress >= 1) movement = null;
@@ -535,16 +605,19 @@ const updateLocalMap = (() => {
       canvas.height = pixelHeight;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const navigation = document.body.classList.contains("navigation-dash");
+    const mapOnly = document.body.classList.contains("navigation-map-only") || document.body.classList.contains("navigation-collapsed");
+    const right = document.body.classList.contains("navigation-right");
     const land = ctx.createLinearGradient(0, h, w, 0);
-    land.addColorStop(0, "#182521");
-    land.addColorStop(1, "#29403a");
+    land.addColorStop(0, navigation ? "#263d35" : "#182521");
+    land.addColorStop(1, navigation ? "#3c6253" : "#29403a");
     ctx.fillStyle = land;
     ctx.fillRect(0, 0, w, h);
     if (!features) return;
     const scale = h / mapSpan;
     const panorama = document.body.classList.contains("horizonte");
-    const anchorX = w * (panorama ? 0.5 : 0.69);
-    const anchorY = h * (panorama ? 0.46 : 0.53);
+    const anchorX = w * (navigation ? (mapOnly ? 0.5 : right ? 0.34 : 0.66) : panorama ? 0.5 : 0.69);
+    const anchorY = h * (navigation ? 0.53 : panorama ? 0.46 : 0.53);
     const {
       x: cameraX,
       y: cameraY,
@@ -565,7 +638,7 @@ const updateLocalMap = (() => {
     ctx.save();
     ctx.translate(anchorX, anchorY);
     ctx.rotate(-heading);
-    const colors = ["#438392", "#62736a", "#c49f6d"];
+    const colors = navigation ? ["#4f97ac", "#90a099", "#e8c58c"] : ["#438392", "#62736a", "#c49f6d"];
     const widths = [5.5, 1.6, 3.35];
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
@@ -589,8 +662,9 @@ const updateLocalMap = (() => {
       ctx.stroke();
     });
     ctx.restore();
-    if (!camera) return;
+    if (!camera || positionUncertain) return;
     ctx.save();
+    if (!fix) ctx.globalAlpha = 0.5;
     ctx.translate(anchorX, anchorY);
     ctx.beginPath();
     ctx.arc(0, 0, gryffindor ? 18 : 13, 0, 2 * Math.PI);
@@ -633,6 +707,9 @@ const updateLocalMap = (() => {
       passedRadar = null;
       camera = null;
       lastFix = null;
+      lastVisual = null;
+      cachedFix = null;
+      positionUncertain = false;
       headingOrigin = null;
       movement = null;
       loadFailed = false;
@@ -657,12 +734,13 @@ const updateLocalMap = (() => {
       zoom = null;
     }
     fix = state.mapPosition || null;
+    cachedFix = state.cachedMapPosition || null;
     gpsSetup.hidden = phase !== "ready" || state.gps || loadFailed;
-    updateStatus();
     if (features) {
-      if (fix || camera) updatePosition(fix);
+      if (fix || cachedFix || camera) updatePosition(fix);
       updateZoom(fix);
     }
+    updateStatus();
     requestDraw();
     return radarAlert();
   };
