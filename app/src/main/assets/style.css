@@ -1239,3 +1239,56 @@ body.navigation-dash.navigation-right {--nav-left:auto;--nav-right:1.1vw;--nav-o
 .navigation-dash.navigation-map-only .metrics{display:block;pointer-events:none;width:15vw;left:var(--nav-open-left);right:var(--nav-open-right);top:10vh;}
 .navigation-dash.navigation-map-only .metrics button:not(.radar-warning){display:none;}
 .navigation-dash.navigation-map-only .metrics .radar-warning{display:flex;height:13vh;width:100%;}
+
+
+/* Cinema: media viewport stays separate from the privileged dashboard WebView. */
+.cinema-pane {display:none;}
+.cinema-dash .dashboard{grid-template-columns:minmax(0,1.82fr) minmax(0,1fr);gap:1vw;padding:1vh 1vw;}
+.cinema-dash .player,.cinema-dash .waze-launch{display:none;}
+.cinema-dash .cinema-pane{display:grid;grid-template-rows:5.5vh minmax(0,1fr);gap:1vh;padding:1.1vh .7vw;min-width:0;min-height:0;background:#101116;}
+.cinema-dash .cinema-bar{display:flex;align-items:center;gap:1vw;color:#e9ecef;min-width:0;}
+.cinema-dash .cinema-bar button{border-radius:2vh;background:#612232;padding:.6vh .9vw;}
+.cinema-dash .cinema-bar b{color:#ff4355;font-size:2.4vh;}
+.cinema-dash #cinemaParkStatus{margin-left:auto;font-size:1.8vh;}
+.cinema-dash .cinema-viewport{position:relative;background:#08090d;border-radius:1.5vh;overflow:hidden;display:grid;place-items:center;min-height:0;}
+.cinema-dash .cinema-placeholder{text-align:center;padding:2vh 2vw;color:#bfc3cd;}
+.cinema-dash .cinema-placeholder strong{font-size:3vh;color:#f8f8f8;}
+.cinema-dash .cinema-placeholder button{background:#a92940;color:white;padding:1vh 1.5vw;border-radius:1vh;}
+.cinema-dash .stack{margin-bottom:var(--menu-height);grid-template-rows:16vh 14vh minmax(0,1fr) 10vh;}
+.cinema-dash .vehicle strong{font-size:3.4vh;}
+.cinema-dash .metrics button{padding:.7vh .5vw;}
+.cinema-dash .metrics b{font-size:3.2vh;}
+.cinema-dash .shortcuts{gap:.55vw;}
+.cinema-dash .map-banner{background:linear-gradient(90deg,#101517e8,transparent 75%);}
+
+/* Menu compacto somente na dashboard Navegação; sobreposição Waze intacta. */
+.shortcuts .navigation-settings{display:none;}
+.navigation-dash .navigation-toggle,.navigation-dash .navigation-controls{display:none!important;}
+.navigation-dash .player{top:26.5vh;height:40vh;}
+.navigation-dash .cover{width:min(17vh,10vw);height:min(17vh,10vw);}
+.navigation-dash .metrics{top:68.5vh;height:15vh;}
+.navigation-dash .shortcuts{position:absolute;left:var(--nav-left);right:var(--nav-right);top:85.5vh;width:var(--nav-width);height:12vh;z-index:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4vw;}
+.navigation-dash .shortcuts button{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:.65vh .18vw;gap:.45vh;background:#11151bee;border:1px solid #b6c3d025;border-radius:1.8vh;min-width:0;}
+.navigation-dash .shortcuts .shortcut-icon{width:4.3vh;height:4.3vh;display:grid;place-items:center;}
+.navigation-dash .shortcuts .shortcut-icon img{width:100%;height:100%;object-fit:contain;}
+.navigation-dash .shortcuts .shortcut-label{margin-top:0;font-size:1.65vh;white-space:nowrap;letter-spacing:0;}
+
+/* Explicit fullscreen bounds for older head-unit WebViews (no inset shorthand). */
+.horizonte .dashboard{width:100vw;height:93vh;min-width:0;min-height:0;}
+.navigation-dash .dashboard{width:100vw;height:100vh;min-width:0;min-height:0;}
+.horizonte .local-map,.navigation-dash .local-map{
+  position:absolute;top:0;right:0;bottom:0;left:0;
+  width:100%;height:100%;min-width:0;min-height:0;
+  max-width:none;max-height:none;margin:0;overflow:hidden;
+}
+.horizonte .local-map canvas,.navigation-dash .local-map canvas{
+  display:block;position:absolute;top:0;left:0;width:100%;height:100%;
+  max-width:none;max-height:none;
+}
+.horizonte .local-map .map-banner,.navigation-dash .local-map .map-banner{
+  position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;
+}
+/* Use non-negative stacking order; cards remain explicitly above the full map. */
+.horizonte .local-map,.navigation-dash .local-map{z-index:0;}
+.horizonte .player,.horizonte .vehicle,.horizonte .metrics,
+.horizonte .shortcuts,.horizonte .waze-launch{z-index:1;}

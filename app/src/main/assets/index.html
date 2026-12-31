@@ -24,6 +24,12 @@
       <div class="navigation-status"><span id="navigationGps">GPS desconectado · Mapa offline</span><time id="navigationClock">--:--</time></div>
       <button type="button" id="navigationToggle" class="navigation-toggle panel" aria-expanded="true">◉ Esconder (só mapa)</button>
       <div class="navigation-controls"><button type="button" class="panel" data-page="settings" aria-label="Configurações do Cerato">⌂ Cerato</button><button type="button" class="panel" id="navigationExit">× Sair do modo</button></div>
+      <section id="cinemaPane" class="cinema-pane panel" hidden>
+        <div class="cinema-bar"><button type="button" data-act="cinemaChoose">☰ Playlist</button><b>▶ Cinema</b><span id="cinemaParkStatus">GPS verificando</span></div>
+        <div id="cinemaViewport" class="cinema-viewport">
+          <div class="cinema-placeholder"><strong>Vídeos do YouTube</strong><p id="cinemaHint">Escolha uma playlist e estacione.</p><button type="button" id="cinemaPlay" data-act="cinemaPark">Confirmar veículo estacionado</button></div>
+        </div>
+      </section>
       <section class="player panel">
         <div class="record">
           <button
@@ -140,6 +146,10 @@
           <button data-open="youtube">
             <span class="shortcut-icon"><b>Y</b><img alt="" hidden /></span>
             <span class="shortcut-label">YouTube</span>
+          </button>
+          <button class="navigation-settings" data-page="settings" aria-label="Configurações">
+            <span class="shortcut-icon"><img src="icons/settings.png" alt="" /></span>
+            <span class="shortcut-label">Ajustes</span>
           </button>
         </div>
       </div>

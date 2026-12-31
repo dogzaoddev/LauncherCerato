@@ -1,0 +1,24 @@
+package br.com.cerato.launcher;
+import org.junit.Test;
+import static org.junit.Assert.*;
+public class CinemaSafetyTest {
+  @Test public void validLinksAndStrictHost() {
+    assertEquals("video:AbCdEfGhI12", CinemaSafety.parse("https://youtu.be/AbCdEfGhI12"));
+    assertEquals("list:PLexample_123456", CinemaSafety.parse("https://www.youtube.com/playlist?list=PLexample_123456"));
+    assertEquals("", CinemaSafety.parse("https://evil.youtube.com/watch?v=AbCdEfGhI12"));
+    assertEquals("", CinemaSafety.parse("https://youtube.com.evil.test/watch?v=AbCdEfGhI12"));
+    assertEquals("", CinemaSafety.parse("https://youtube.com@evil.test/watch?v=AbCdEfGhI12"));
+    assertEquals("", CinemaSafety.parse("https://youtube.com/watch?v=AbCdEfGhI12%26fake=1"));
+    assertEquals("", CinemaSafety.parse("http://youtube.com/watch?v=AbCdEfGhI12"));
+    assertEquals("", CinemaSafety.embed("video:AbCdEfGhI12&evil=true"));
+    assertTrue(CinemaSafety.embed("list:PLexample_123456").contains("autoplay=0"));
+  }
+  @Test public void staleUncertainAndMovingFixesFailClosed() {
+    assertTrue(CinemaSafety.reliable(1000,5,true,0));
+    assertFalse(CinemaSafety.reliable(3000,5,true,0));
+    assertFalse(CinemaSafety.reliable(1000,30,true,0));
+    assertFalse(CinemaSafety.reliable(1000,5,false,0));
+    assertFalse(CinemaSafety.reliable(1000,5,true,1));
+    assertFalse(CinemaSafety.reliable(1000,Float.NaN,true,0));
+  }
+}

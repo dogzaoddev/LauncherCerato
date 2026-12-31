@@ -34,6 +34,20 @@ public class MainActivity extends Activity {
     "com.google.android.youtube", "com.google.android.youtube.tv"
   };
   private WebView web;
+  private FrameLayout dashboardRoot;
+  private WebView cinemaWeb;
+  private String cinemaSource = "", cinemaError = "";
+  private final float[] cinemaRect = new float[4];
+  private boolean cinemaVisible, cinemaConfirmed;
+  private long cinemaStationarySince = -1;
+  private final Runnable cinemaGuard = new Runnable() {
+    public void run() {
+      if (active) {
+        checkCinema();
+        handler.postDelayed(this, 250);
+      }
+    }
+  };
   private final Updates updates = new Updates(this);
   private SharedPreferences prefs;
   private SavedAddresses addresses;
@@ -69,7 +83,7 @@ public class MainActivity extends Activity {
       storageImportRegion = MapRegion.find(state.getString("storageImportRegion"));
     }
     autoNav =
-        state == null
+        state == null && !Intent.ACTION_SEND.equals(getIntent().getAction())
             && prefs.getBoolean("autoNav", false)
             && !getIntent().getBooleanExtra("dashboard", false);
     immersive();
@@ -77,7 +91,10 @@ public class MainActivity extends Activity {
     web.setBackgroundColor(0xff07070a);
     web.setDefaultFocusHighlightEnabled(false);
     getWindow().getDecorView().setDefaultFocusHighlightEnabled(false);
-    setContentView(web);
+    dashboardRoot = new FrameLayout(this);
+    dashboardRoot.addView(web, new FrameLayout.LayoutParams(-1, -1));
+    setContentView(dashboardRoot);
+    importCinemaShare(getIntent());
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setUseWideViewPort(true);
     web.getSettings().setTextZoom(100);
@@ -121,12 +138,15 @@ public class MainActivity extends Activity {
   public void onWindowFocusChanged(boolean focus) {
     super.onWindowFocusChanged(focus);
     if (focus) immersive();
+    else if (cinemaWeb != null) stopCinema();
   }
 
   public void onNewIntent(Intent i) {
     super.onNewIntent(i);
     setIntent(i);
     autoNav = false;
+    stopCinema();
+    importCinemaShare(i);
     if (web != null) web.evaluateJavascript("if (window.openPage) window.openPage('dash')", null);
   }
 
@@ -146,6 +166,8 @@ public class MainActivity extends Activity {
     DriveService.checkOil(this);
     handler.removeCallbacks(tick);
     handler.post(tick);
+    handler.removeCallbacks(cinemaGuard);
+    handler.post(cinemaGuard);
     if (autoNav) {
       autoNav = false;
       handler.post(
@@ -158,11 +180,16 @@ public class MainActivity extends Activity {
   public void onPause() {
     active = false;
     handler.removeCallbacks(tick);
+    handler.removeCallbacks(cinemaGuard);
+    cinemaStationarySince = -1;
+    stopCinema();
     super.onPause();
   }
 
   public void onDestroy() {
     handler.removeCallbacks(checkDashboard);
+    handler.removeCallbacks(cinemaGuard);
+    stopCinema();
     if (web != null) {
       web.removeJavascriptInterface("Cerato");
       web.destroy();
@@ -249,7 +276,7 @@ public class MainActivity extends Activity {
 
   private static boolean validTheme(String theme) {
     return "classic".equals(theme) || "mirrored".equals(theme) || "gryffindor".equals(theme)
-        || "horizonte".equals(theme) || "navigation".equals(theme);
+        || "horizonte".equals(theme) || "navigation".equals(theme) || "cinema".equals(theme);
   }
 
   private void sendState() {
@@ -298,6 +325,10 @@ public class MainActivity extends Activity {
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
       s.put("dashboardTheme", dashboardTheme());
+      s.put("cinemaSelected", !CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty())
+          .put("cinemaStationary", cinemaStationary())
+          .put("cinemaPlaying", cinemaWeb != null)
+          .put("cinemaError", cinemaError);
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
@@ -372,7 +403,17 @@ public class MainActivity extends Activity {
         navigate(gpsApp());
         break;
       case "dashboardTheme":
+        if (!"cinema".equals(value)) stopCinema();
         if (validTheme(value)) prefs.edit().putString("dashboardTheme", value).apply();
+        break;
+      case "cinemaRect":
+        setCinemaRect(value);
+        return; // Geometry is a notification, not a new dashboard state.
+      case "cinemaChoose":
+        chooseCinema();
+        break;
+      case "cinemaPark":
+        confirmCinema();
         break;
       case "saveFavorites":
         JSONObject favorites = new JSONObject(value);
@@ -711,6 +752,176 @@ public class MainActivity extends Activity {
     }
   }
 
+  private void importCinemaShare(Intent i) {
+    if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+    CharSequence text = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+    if (text == null || text.length() > 3000) return;
+    java.util.regex.Matcher match = java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(text);
+    while (match.find()) {
+      String item = CinemaSafety.parse(match.group());
+      if (!item.isEmpty()) {
+        stopCinema();
+        cinemaError = "";
+        prefs.edit().putString("cinemaItem", item).putString("dashboardTheme", "cinema").apply();
+        toast("Playlist recebida. Confirme estacionamento para reproduzir.");
+        return;
+      }
+    }
+    toast("Compartilhe um link de vídeo ou playlist do YouTube.");
+  }
+
+  private boolean cinemaFixReliable() {
+    Location l = DriveService.fix;
+    if (!active || !hasWindowFocus() || !DriveService.allowed(this) || !prefs.getBoolean("tracking", true)
+        || l == null || !"gps".equalsIgnoreCase(l.getProvider())) return false;
+    long age = SystemClock.elapsedRealtime() - l.getElapsedRealtimeNanos() / 1_000_000;
+    return CinemaSafety.reliable(age, l.hasAccuracy() ? l.getAccuracy() : Float.NaN,
+        l.hasSpeed(), l.hasSpeed() ? l.getSpeed() : Float.NaN)
+        && (!l.hasSpeedAccuracy() || l.getSpeedAccuracyMetersPerSecond() <= 0.75f);
+  }
+
+  private boolean cinemaStationary() {
+    return cinemaFixReliable() && cinemaStationarySince >= 0
+        && SystemClock.elapsedRealtime() - cinemaStationarySince >= 5000;
+  }
+
+  private void checkCinema() {
+    if (!cinemaFixReliable()) {
+      cinemaStationarySince = -1;
+      if (cinemaConfirmed || cinemaWeb != null) stopCinema();
+      return;
+    }
+    if (cinemaStationarySince < 0) cinemaStationarySince = SystemClock.elapsedRealtime();
+    if (!cinemaVisible || !"cinema".equals(dashboardTheme()) || web == null || !loaded) {
+      if (cinemaConfirmed || cinemaWeb != null) stopCinema();
+      return;
+    }
+    if (cinemaConfirmed && cinemaStationary()) showCinema();
+  }
+
+  private void setCinemaRect(String value) throws JSONException {
+    if (value.isEmpty()) {
+      cinemaVisible = false;
+      stopCinema();
+      return;
+    }
+    JSONObject r = new JSONObject(value);
+    double x = r.getDouble("left"), y = r.getDouble("top"),
+        w = r.getDouble("width"), h = r.getDouble("height");
+    if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(w) || !Double.isFinite(h)
+        || x < 0 || y < 0 || w < .15 || h < .15 || x + w > 1.005 || y + h > 1.005) {
+      cinemaVisible = false;
+      stopCinema();
+      return;
+    }
+    cinemaRect[0] = (float)x; cinemaRect[1] = (float)y;
+    cinemaRect[2] = (float)w; cinemaRect[3] = (float)h;
+    cinemaVisible = true;
+    if (cinemaWeb != null) layoutCinema();
+  }
+
+  private void chooseCinema() {
+    stopCinema();
+    if (!cinemaStationary()) { toast("Estacione para escolher vídeos."); return; }
+    EditText field = new EditText(this);
+    field.setSingleLine(true);
+    field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+    field.setHint("https://www.youtube.com/playlist?list=...");
+    new AlertDialog.Builder(this).setTitle("Playlist do YouTube")
+        .setMessage("Abra o YouTube e compartilhe a playlist com Cerato, ou cole o link.")
+        .setView(field)
+        .setNeutralButton("Abrir YouTube", (d,w) -> { handler.postDelayed(() -> { if (cinemaFixReliable()) openYouTube(); else toast("GPS não confirmou veículo parado."); }, 300); })
+        .setNegativeButton("Cancelar", null)
+        .setPositiveButton("Salvar", (d,w) -> {
+          String item = CinemaSafety.parse(field.getText().toString());
+          if (item.isEmpty()) { toast("Link do YouTube inválido."); return; }
+          prefs.edit().putString("cinemaItem", item).apply();
+          cinemaError = "";
+          sendState();
+        }).show();
+  }
+
+  private void confirmCinema() {
+    if (!cinemaVisible || !"cinema".equals(dashboardTheme()) || !cinemaStationary()
+        || CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty()) {
+      toast("Estacione e aguarde um GPS confiável para liberar o vídeo.");
+      return;
+    }
+    // User explicitly confirms parked. GPS alone cannot distinguish a traffic stop.
+    new AlertDialog.Builder(this).setTitle("Veículo estacionado?")
+        .setMessage("Confirme apenas quando estiver estacionado em local seguro. O vídeo será interrompido se o veículo se mover ou o GPS ficar incerto.")
+        .setNegativeButton("Cancelar", null)
+        .setPositiveButton("Estou estacionado", (d,w) -> handler.postDelayed(() -> {
+          if (cinemaVisible && cinemaFixReliable() && "cinema".equals(dashboardTheme())) {
+            cinemaConfirmed = true; cinemaError = "";
+            cinemaStationarySince = -1;
+            checkCinema();
+          }
+        }, 250)).show();
+  }
+
+  private void layoutCinema() {
+    if (cinemaWeb == null || dashboardRoot == null) return;
+    int w = dashboardRoot.getWidth(), h = dashboardRoot.getHeight();
+    if (w <= 0 || h <= 0) return;
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+        Math.round(w * cinemaRect[2]), Math.round(h * cinemaRect[3]));
+    lp.leftMargin = Math.round(w * cinemaRect[0]); lp.topMargin = Math.round(h * cinemaRect[1]);
+    cinemaWeb.setLayoutParams(lp);
+  }
+
+  private void showCinema() {
+    if (cinemaWeb != null || dashboardRoot == null || !cinemaStationary() || !cinemaConfirmed) return;
+    String url = CinemaSafety.embed(prefs.getString("cinemaItem", ""));
+    if (url.isEmpty()) { stopCinema(); return; }
+    cinemaWeb = new WebView(this);
+    cinemaWeb.setBackgroundColor(0xff08090d);
+    WebSettings settings = cinemaWeb.getSettings();
+    settings.setJavaScriptEnabled(true);
+    settings.setDomStorageEnabled(true);
+    settings.setAllowFileAccess(false);
+    settings.setAllowContentAccess(false);
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    settings.setMediaPlaybackRequiresUserGesture(true);
+    settings.setSupportMultipleWindows(false);
+    // Isolated player: never register Cerato or any other Javascript bridge here.
+    cinemaWeb.setWebViewClient(new WebViewClient() {
+      @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+        if (!req.isForMainFrame()) return false;
+        String target = req.getUrl().toString();
+        return !url.equals(target);
+      }
+      @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+        if (req.isForMainFrame()) cinemaFailed();
+      }
+      @Override public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse res) {
+        if (req.isForMainFrame()) cinemaFailed();
+      }
+      @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        cinemaFailed();
+        return true;
+      }
+    });
+    dashboardRoot.addView(cinemaWeb, new FrameLayout.LayoutParams(1,1));
+    layoutCinema();
+    cinemaWeb.loadUrl(url, Collections.singletonMap("Referer", "https://" + getPackageName() + "/"));
+  }
+
+  private void cinemaFailed() {
+    cinemaError = "Player indisponível. Use Playlist para abrir o YouTube oficial.";
+    stopCinema();
+  }
+
+  private void stopCinema() {
+    cinemaConfirmed = false;
+    if (cinemaWeb != null) {
+      WebView old = cinemaWeb; cinemaWeb = null;
+      if (dashboardRoot != null) dashboardRoot.removeView(old);
+      try { old.stopLoading(); old.onPause(); } catch (RuntimeException ignored) {}
+      old.destroy();
+    }
+  }
+
   private void openYouTube() {
     for (String pkg : YOUTUBE_PACKAGES) {
       Intent app = getPackageManager().getLaunchIntentForPackage(pkg);
@@ -728,6 +939,7 @@ public class MainActivity extends Activity {
   }
 
   private void showRecovery() {
+    stopCinema();
     if (web == null) return;
     WebView failed = web;
     web = null;

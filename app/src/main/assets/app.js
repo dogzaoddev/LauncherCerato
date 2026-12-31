@@ -76,7 +76,7 @@ document
   .querySelectorAll("[data-icon]")
   .forEach((b) => icon(b, b.dataset.icon));
 function setShortcutIcons(icons) {
-  document.querySelectorAll(".shortcuts button").forEach((control) => {
+  document.querySelectorAll(".shortcuts button[data-open]").forEach((control) => {
     const source = icons[control.dataset.open];
     const img = control.querySelector("img");
     const fallback = control.querySelector("b");
@@ -119,12 +119,45 @@ function weatherCondition(code, isDay) {
   return "";
 }
 
+let lastCinemaRect = null;
+function reportCinemaRect(value) {
+  if (value === lastCinemaRect) return;
+  lastCinemaRect = value; action("cinemaRect", value);
+}
+function cinemaLayout() {
+  const shown = state.dashboardTheme === "cinema" && page === "dash";
+  document.body.classList.toggle("cinema-dash", shown);
+  $("cinemaPane").hidden = !shown;
+  if (!shown) { reportCinemaRect(""); return; }
+  set("cinemaParkStatus", state.cinemaPlaying ? "Estacionado" : state.cinemaStationary ? "Parado · confirme" : "Vídeo bloqueado");
+  set("cinemaHint", state.cinemaError || (state.cinemaSelected ? "Confirme que o veículo está estacionado." : "Abra o YouTube e compartilhe a playlist com Cerato."));
+  $("cinemaPlay").disabled = !state.cinemaStationary || !state.cinemaSelected;
+  const rect = $("cinemaViewport").getBoundingClientRect();
+  reportCinemaRect(JSON.stringify({left:rect.left/topLevelWidth(),top:rect.top/topLevelHeight(),width:rect.width/topLevelWidth(),height:rect.height/topLevelHeight()}));
+}
+function topLevelWidth(){return Math.max(1,window.innerWidth);}
+function topLevelHeight(){return Math.max(1,window.innerHeight);}
+// Keep panoramic canvas directly under the dashboard. This avoids legacy WebView
+// inconsistencies with absolutely-positioned descendants of display:contents.
+function positionDashboardMap(theme) {
+  const map = document.querySelector(".local-map");
+  const stack = document.querySelector(".stack");
+  const dash = $("dash");
+  if (theme === "navigation" || theme === "horizonte") {
+    if (map.parentElement !== dash) dash.insertBefore(map, dash.firstChild);
+  } else if (map.parentElement !== stack) {
+    stack.insertBefore(map, stack.querySelector(".shortcuts"));
+  }
+}
+
 function update(s) {
+  positionDashboardMap(s.dashboardTheme);
   document.body.classList.toggle("horizonte", s.dashboardTheme === "horizonte");
   if (s.dashboardTheme !== "navigation" && state.dashboardTheme === "navigation") navigationCollapsed = false;
   if (s.dashboardTheme === "navigation" && state.dashboardTheme && state.dashboardTheme !== "navigation") navigationReturnTheme = state.dashboardTheme;
   state = s;
   navigationLayout();
+  cinemaLayout();
   document.body.classList.toggle(
     "gryffindor",
     s.dashboardTheme === "gryffindor",
@@ -298,6 +331,7 @@ function openPage(p) {
   $("content").classList.toggle("settings-layout", p === "settings");
   $("dash").hidden = p !== "dash";
   $("detail").hidden = p === "dash";
+  cinemaLayout();
   $("heading").textContent = headings[p] || "";
   $("content").textContent = "";
   document
@@ -779,6 +813,7 @@ function renderSettings() {
       ["gryffindor", "Grifinória"],
       ["horizonte", "Horizonte"],
       ["navigation", "Navegação"],
+      ["cinema", "Cinema"],
     ];
     for (const [key, label] of themes) {
       const selected = (state.dashboardTheme || "classic") === key;
@@ -921,5 +956,6 @@ $("play").onclick = () =>
 $("back").onclick = backPage;
 $("navigationToggle").onclick = () => { navigationCollapsed = !navigationCollapsed; navigationLayout(); window.dispatchEvent(new Event("resize")); };
 $("navigationExit").onclick = () => action("dashboardTheme", navigationReturnTheme);
+window.addEventListener("resize", cinemaLayout);
 openPage("dash");
 action("ready");
