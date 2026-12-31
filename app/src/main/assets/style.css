@@ -1292,3 +1292,26 @@ body.navigation-dash.navigation-right {--nav-left:auto;--nav-right:1.1vw;--nav-o
 .horizonte .local-map,.navigation-dash .local-map{z-index:0;}
 .horizonte .player,.horizonte .vehicle,.horizonte .metrics,
 .horizonte .shortcuts,.horizonte .waze-launch{z-index:1;}
+
+/* Navegação: use exactly the original dashboard menu and actions. */
+.navigation-dash .shortcuts{display:none!important;}
+.navigation-dash footer{display:flex;position:absolute;grid-area:auto;left:var(--nav-left);right:var(--nav-right);top:85.5vh;width:var(--nav-width);height:12vh;padding:.8vh .5vw;z-index:3;justify-content:center;align-items:center;background:#11151bee;border:1px solid #b6c3d025;border-radius:1.8vh;}
+.navigation-dash footer nav{width:100%;align-items:center;}
+.navigation-dash footer button{min-width:0;font-size:2.5vh;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:.35vh;}
+.navigation-dash footer .settings-label{font-size:1.6vh;letter-spacing:0;white-space:nowrap;}
+
+/* Horizonte: compact black cards, keeping the panoramic map unobstructed. */
+.horizonte .dashboard{grid-template-columns:31vw 26vw;grid-template-rows:14vh;gap:.8vw;padding-bottom:12vh;}
+.horizonte .vehicle,.horizonte .metrics{height:13vh;}
+.horizonte .vehicle{width:34vw;padding:.7vh 1vw;}
+.horizonte .metrics{width:45vw;}
+.horizonte .vehicle strong{font-size:3.5vh;}
+.horizonte .speed b{font-size:6vh;}
+.horizonte .metrics b{font-size:3vh;}
+.horizonte .metrics button{padding:.6vh .7vw;}
+.horizonte .player,.horizonte .shortcuts,.horizonte .vehicle,.horizonte .metrics .panel:not(.radar-warning){background:#09090deb;border:1px solid #ffffff28;box-shadow:0 .8vh 2.5vh #0005;}
+.horizonte .player{padding:.85vh .8vw;}
+.horizonte .cover{width:min(8vh,4.8vw);height:min(8vh,4.8vw);}
+.horizonte #play{width:min(6.5vh,4vw);height:min(6.5vh,4vw);}
+.horizonte .waze-launch{width:13vw;height:6.5vh;font-size:1.3vw;background:#0b0b10ee;color:#fff;border:1px solid #ffffff28;}
+.horizonte #navLabel{background:#0b0b10ee;color:#fff;border:1px solid #ffffff28;}

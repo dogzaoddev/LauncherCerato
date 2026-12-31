@@ -15,6 +15,10 @@ public class CinemaSafetyTest {
   }
   @Test public void staleUncertainAndMovingFixesFailClosed() {
     assertTrue(CinemaSafety.reliable(1000,5,true,0));
+    assertTrue(CinemaSafety.reliable(1000,5,true,0.28f));
+    assertFalse(CinemaSafety.reliable(1000,5,true,0.5f));
+    assertTrue(CinemaSafety.withinStationaryDrift(4,5,5));
+    assertFalse(CinemaSafety.withinStationaryDrift(20,15,15));
     assertFalse(CinemaSafety.reliable(3000,5,true,0));
     assertFalse(CinemaSafety.reliable(1000,30,true,0));
     assertFalse(CinemaSafety.reliable(1000,5,false,0));

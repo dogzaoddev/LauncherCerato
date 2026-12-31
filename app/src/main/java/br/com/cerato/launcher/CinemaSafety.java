@@ -44,8 +44,13 @@ final class CinemaSafety {
       return "https://www.youtube.com/embed/" + item.substring(6) + "?autoplay=0&controls=1&playsinline=1";
     return "";
   }
+  // Reject significant displacement from the first reliable position in a parked window.
+  static boolean withinStationaryDrift(float meters, float firstAccuracy, float currentAccuracy) {
+    return Float.isFinite(meters) && meters >= 0 && Float.isFinite(firstAccuracy) && Float.isFinite(currentAccuracy)
+        && meters <= Math.max(8f, Math.min(15f, Math.max(firstAccuracy, currentAccuracy)));
+  }
   static boolean reliable(long ageMs, float accuracy, boolean hasSpeed, float speed) {
     return ageMs >= 0 && ageMs <= 2500 && Float.isFinite(accuracy) && accuracy > 0 && accuracy <= 15
-        && hasSpeed && Float.isFinite(speed) && speed >= 0 && speed <= 0.3f;
+        && hasSpeed && Float.isFinite(speed) && speed >= 0 && speed <= 0.45f;
   }
 }

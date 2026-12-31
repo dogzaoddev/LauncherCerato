@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
   private final float[] cinemaRect = new float[4];
   private boolean cinemaVisible, cinemaConfirmed;
   private long cinemaStationarySince = -1;
+  private Location cinemaStationaryAnchor;
   private final Runnable cinemaGuard = new Runnable() {
     public void run() {
       if (active) {
@@ -182,6 +183,7 @@ public class MainActivity extends Activity {
     handler.removeCallbacks(tick);
     handler.removeCallbacks(cinemaGuard);
     cinemaStationarySince = -1;
+    cinemaStationaryAnchor = null;
     stopCinema();
     super.onPause();
   }
@@ -328,7 +330,8 @@ public class MainActivity extends Activity {
       s.put("cinemaSelected", !CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty())
           .put("cinemaStationary", cinemaStationary())
           .put("cinemaPlaying", cinemaWeb != null)
-          .put("cinemaError", cinemaError);
+          .put("cinemaError", cinemaError)
+          .put("cinemaGateReason", cinemaGateReason());
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
       s.put(MapOverlay.MAPS_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.MAPS))
           .put(MapOverlay.WAZE_RIGHT, MapOverlay.panelOnRight(prefs, MapOverlay.WAZE));
@@ -770,6 +773,25 @@ public class MainActivity extends Activity {
     toast("Compartilhe um link de vídeo ou playlist do YouTube.");
   }
 
+  private String cinemaGateReason() {
+    Location l = DriveService.fix;
+    if (!DriveService.allowed(this) || !prefs.getBoolean("tracking", true))
+      return "Ative a localização precisa e o GPS do Cerato para reproduzir vídeos.";
+    if (l == null || !"gps".equalsIgnoreCase(l.getProvider()))
+      return "GPS sem posição atual. Playlist disponível; aguarde o GPS.";
+    long age = SystemClock.elapsedRealtime() - l.getElapsedRealtimeNanos() / 1_000_000;
+    if (age < 0 || age > 2500) return "GPS desatualizado. Aguarde uma nova posição.";
+    if (!l.hasAccuracy() || l.getAccuracy() <= 0 || l.getAccuracy() > 15)
+      return "GPS com baixa precisão. Aguarde uma posição mais precisa.";
+    if (!l.hasSpeed()) return "GPS sem informação de velocidade. Aguarde o sinal.";
+    if (!CinemaSafety.reliable(age, l.getAccuracy(), true, l.getSpeed()))
+      return "Movimento detectado ou GPS incerto. Vídeo indisponível.";
+    if (l.hasSpeedAccuracy() && l.getSpeedAccuracyMetersPerSecond() > 0.75f)
+      return "Velocidade GPS imprecisa. Aguarde uma medição confiável.";
+    if (!cinemaStationary()) return "Aguarde 5 segundos com o veículo estacionado.";
+    return "Confirme que está estacionado em local seguro para assistir.";
+  }
+
   private boolean cinemaFixReliable() {
     Location l = DriveService.fix;
     if (!active || !hasWindowFocus() || !DriveService.allowed(this) || !prefs.getBoolean("tracking", true)
@@ -788,10 +810,24 @@ public class MainActivity extends Activity {
   private void checkCinema() {
     if (!cinemaFixReliable()) {
       cinemaStationarySince = -1;
+      cinemaStationaryAnchor = null;
       if (cinemaConfirmed || cinemaWeb != null) stopCinema();
       return;
     }
-    if (cinemaStationarySince < 0) cinemaStationarySince = SystemClock.elapsedRealtime();
+    Location current = DriveService.fix;
+    if (current == null) return;
+    if (cinemaStationaryAnchor != null &&
+        !CinemaSafety.withinStationaryDrift(cinemaStationaryAnchor.distanceTo(current),
+            cinemaStationaryAnchor.getAccuracy(), current.getAccuracy())) {
+      cinemaStationarySince = -1;
+      cinemaStationaryAnchor = null;
+      if (cinemaConfirmed || cinemaWeb != null) stopCinema();
+      return;
+    }
+    if (cinemaStationarySince < 0) {
+      cinemaStationarySince = SystemClock.elapsedRealtime();
+      cinemaStationaryAnchor = new Location(current);
+    }
     if (!cinemaVisible || !"cinema".equals(dashboardTheme()) || web == null || !loaded) {
       if (cinemaConfirmed || cinemaWeb != null) stopCinema();
       return;
@@ -822,15 +858,14 @@ public class MainActivity extends Activity {
 
   private void chooseCinema() {
     stopCinema();
-    if (!cinemaStationary()) { toast("Estacione para escolher vídeos."); return; }
     EditText field = new EditText(this);
     field.setSingleLine(true);
     field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
     field.setHint("https://www.youtube.com/playlist?list=...");
     new AlertDialog.Builder(this).setTitle("Playlist do YouTube")
-        .setMessage("Abra o YouTube e compartilhe a playlist com Cerato, ou cole o link.")
+        .setMessage("Escolha ou compartilhe a playlist com Cerato, ou cole o link. A seleção não inicia reprodução. Use o YouTube somente estacionado.")
         .setView(field)
-        .setNeutralButton("Abrir YouTube", (d,w) -> { handler.postDelayed(() -> { if (cinemaFixReliable()) openYouTube(); else toast("GPS não confirmou veículo parado."); }, 300); })
+        .setNeutralButton("Abrir YouTube", (d,w) -> openYouTube())
         .setNegativeButton("Cancelar", null)
         .setPositiveButton("Salvar", (d,w) -> {
           String item = CinemaSafety.parse(field.getText().toString());
@@ -842,11 +877,9 @@ public class MainActivity extends Activity {
   }
 
   private void confirmCinema() {
-    if (!cinemaVisible || !"cinema".equals(dashboardTheme()) || !cinemaStationary()
-        || CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty()) {
-      toast("Estacione e aguarde um GPS confiável para liberar o vídeo.");
-      return;
-    }
+    if (!cinemaVisible || !"cinema".equals(dashboardTheme())) return;
+    if (CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty()) { chooseCinema(); return; }
+    if (!cinemaStationary()) { toast(cinemaGateReason()); return; }
     // User explicitly confirms parked. GPS alone cannot distinguish a traffic stop.
     new AlertDialog.Builder(this).setTitle("Veículo estacionado?")
         .setMessage("Confirme apenas quando estiver estacionado em local seguro. O vídeo será interrompido se o veículo se mover ou o GPS ficar incerto.")
@@ -855,6 +888,7 @@ public class MainActivity extends Activity {
           if (cinemaVisible && cinemaFixReliable() && "cinema".equals(dashboardTheme())) {
             cinemaConfirmed = true; cinemaError = "";
             cinemaStationarySince = -1;
+            cinemaStationaryAnchor = null;
             checkCinema();
           }
         }, 250)).show();

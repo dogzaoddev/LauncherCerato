@@ -130,8 +130,9 @@ function cinemaLayout() {
   $("cinemaPane").hidden = !shown;
   if (!shown) { reportCinemaRect(""); return; }
   set("cinemaParkStatus", state.cinemaPlaying ? "Estacionado" : state.cinemaStationary ? "Parado · confirme" : "Vídeo bloqueado");
-  set("cinemaHint", state.cinemaError || (state.cinemaSelected ? "Confirme que o veículo está estacionado." : "Abra o YouTube e compartilhe a playlist com Cerato."));
-  $("cinemaPlay").disabled = !state.cinemaStationary || !state.cinemaSelected;
+  set("cinemaHint", state.cinemaError || (state.cinemaSelected ? (state.cinemaGateReason || "Aguarde o GPS.") : "Escolha a playlist pelo botão acima. Não é necessário GPS para selecionar."));
+  $("cinemaPlay").disabled = false;
+  set("cinemaPlay", state.cinemaSelected ? (state.cinemaStationary ? "Confirmar veículo estacionado" : "Ver motivo do bloqueio") : "Escolher playlist");
   const rect = $("cinemaViewport").getBoundingClientRect();
   reportCinemaRect(JSON.stringify({left:rect.left/topLevelWidth(),top:rect.top/topLevelHeight(),width:rect.width/topLevelWidth(),height:rect.height/topLevelHeight()}));
 }
