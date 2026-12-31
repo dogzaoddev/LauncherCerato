@@ -1300,18 +1300,28 @@ body.navigation-dash.navigation-right {--nav-left:auto;--nav-right:1.1vw;--nav-o
 .navigation-dash footer button{min-width:0;font-size:2.5vh;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:.35vh;}
 .navigation-dash footer .settings-label{font-size:1.6vh;letter-spacing:0;white-space:nowrap;}
 
-/* Horizonte: compact black cards, keeping the panoramic map unobstructed. */
-.horizonte .dashboard{grid-template-columns:31vw 26vw;grid-template-rows:14vh;gap:.8vw;padding-bottom:12vh;}
-.horizonte .vehicle,.horizonte .metrics{height:13vh;}
-.horizonte .vehicle{width:34vw;padding:.7vh 1vw;}
-.horizonte .metrics{width:45vw;}
-.horizonte .vehicle strong{font-size:3.5vh;}
-.horizonte .speed b{font-size:6vh;}
-.horizonte .metrics b{font-size:3vh;}
-.horizonte .metrics button{padding:.6vh .7vw;}
-.horizonte .player,.horizonte .shortcuts,.horizonte .vehicle,.horizonte .metrics .panel:not(.radar-warning){background:#09090deb;border:1px solid #ffffff28;box-shadow:0 .8vh 2.5vh #0005;}
-.horizonte .player{padding:.85vh .8vw;}
-.horizonte .cover{width:min(8vh,4.8vw);height:min(8vh,4.8vw);}
-.horizonte #play{width:min(6.5vh,4vw);height:min(6.5vh,4vw);}
-.horizonte .waze-launch{width:13vw;height:6.5vh;font-size:1.3vw;background:#0b0b10ee;color:#fff;border:1px solid #ffffff28;}
-.horizonte #navLabel{background:#0b0b10ee;color:#fff;border:1px solid #ffffff28;}
+/* Horizonte: compact, thin black cards after physical York layout feedback. */
+.horizonte .dashboard{grid-template-columns:27vw 23vw;grid-template-rows:11vh;gap:.8vw;padding-bottom:12vh;}
+.horizonte .vehicle,.horizonte .metrics{height:10.5vh;}
+.horizonte .vehicle{width:29vw;padding:.5vh .8vw;}
+.horizonte .metrics{width:40vw;}
+.horizonte .vehicle strong{font-size:3vh;}
+.horizonte .vehicle span span{font-size:1.65vh;}
+.horizonte .speed b{font-size:5vh;}
+.horizonte .speed small{font-size:1.45vh;}
+.horizonte .metrics b{font-size:2.75vh;line-height:1;}
+.horizonte .metrics small,.horizonte .metrics span{font-size:1.55vh;letter-spacing:0;line-height:1.12;}
+.horizonte .metrics button{padding:.45vh .6vw;gap:.2vh;}
+.horizonte .metrics progress{height:.35vh;margin:.15vh 0;}
+.horizonte .player,.horizonte .shortcuts,.horizonte .vehicle,.horizonte .metrics .panel:not(.radar-warning){background:#09090df5;border:1px solid #ffffff24;box-shadow:0 .6vh 1.8vh #0005;border-radius:1.6vh;}
+.horizonte .player{padding:.55vh .65vw;}
+.horizonte .cover{width:min(7vh,4.2vw);height:min(7vh,4.2vw);}
+.horizonte .metadata h1{font-size:2.2vh;}
+.horizonte .metadata p{font-size:1.7vh;}
+.horizonte .metadata small{font-size:1.5vh;}
+.horizonte #play{width:min(5.8vh,3.6vw);height:min(5.8vh,3.6vw);}
+.horizonte .shortcuts{padding:.6vh .35vw;}
+.horizonte .shortcuts .shortcut-icon{width:5vh;height:5vh;}
+.horizonte .shortcuts .shortcut-label{font-size:1.6vh;margin-top:.3vh;}
+.horizonte .waze-launch{width:11.5vw;height:5.7vh;font-size:1.2vw;background:#0b0b10f5;color:#fff;border:1px solid #ffffff24;}
+.horizonte #navLabel{background:#0b0b10f5;color:#fff;border:1px solid #ffffff24;}

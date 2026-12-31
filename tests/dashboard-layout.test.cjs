@@ -40,8 +40,8 @@ test('Navigation uses original six dashboard menu actions and Horizon cards are 
  for(const action of ['data-page="dash"','data-act="navigate"','data-open="spotify"','data-act="apps"','data-act="brightness"','data-page="settings"']) assert.ok(footer.includes(action),action);
  assert.match(css,/\.navigation-dash \.shortcuts\{display:none!important;\}/);
  assert.match(css,/\.navigation-dash footer\{display:flex;position:absolute;/);
- assert.match(css,/\.horizonte \.vehicle,\.horizonte \.metrics\{height:13vh;\}/);
- assert.match(css,/\.horizonte \.metrics \.panel:not\(\.radar-warning\)\{background:#09090deb;/);
+ assert.match(css,/\.horizonte \.vehicle,\.horizonte \.metrics\{height:10\.5vh;\}/);
+ assert.match(css,/\.horizonte \.metrics \.panel:not\(\.radar-warning\)\{background:#09090df5;/);
 });
 test('Cinema always enables playlist choice and preserves the separate GPS gate',()=>{
  assert.match(js,/\$\("cinemaPlay"\)\.disabled = false/);
