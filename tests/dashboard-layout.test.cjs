@@ -49,7 +49,9 @@ test('Cinema always enables playlist choice and preserves the separate GPS gate'
  const native=fs.readFileSync(path.join(assets,'..','java','br','com','cerato','launcher','MainActivity.java'),'utf8');
  const choose=native.slice(native.indexOf('private void chooseCinema()'),native.indexOf('private void confirmCinema()'));
  assert.ok(!choose.includes('if (!cinemaStationary())'));
- assert.match(native,/if \(!cinemaStationary\(\)\) \{ toast\(cinemaGateReason\(\)\); return; \}/);
+ assert.match(native,/if \(!cinemaStationary\(\)\) \{ toast\(/);
+ assert.match(js,/Assistir estacionado/);
+ assert.match(native,/cinemaConfirmed = true;\s*cinemaError = "";\s*checkCinema\(\);/);
 });
 
 test('Cinema exposes official YouTube and user-picked local video without a playback bypass',()=>{

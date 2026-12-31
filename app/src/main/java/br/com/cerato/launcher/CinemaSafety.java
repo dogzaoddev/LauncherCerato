@@ -58,8 +58,22 @@ final class CinemaSafety {
           uri.getRawPath() != null && !uri.getRawPath().isEmpty();
     } catch (Exception error) { return false; }
   }
-  static boolean reliable(long ageMs, float accuracy, boolean hasSpeed, float speed) {
-    return ageMs >= 0 && ageMs <= 2500 && Float.isFinite(accuracy) && accuracy > 0 && accuracy <= 15
-        && hasSpeed && Float.isFinite(speed) && speed >= 0 && speed <= 0.45f;
+  // Position accuracy describes the coordinates, not necessarily GNSS Doppler speed.
+  // When the coordinates are noisy, accept ONLY an explicitly precise speed estimate.
+  static boolean reliable(long ageMs, float accuracy, boolean hasSpeed, float speed,
+                          boolean hasSpeedAccuracy, float speedAccuracy) {
+    if (ageMs < 0 || ageMs > 2500 || !hasSpeed || !Float.isFinite(speed)
+        || speed < 0 || speed > 0.45f) return false;
+    if (hasSpeedAccuracy && (!Float.isFinite(speedAccuracy) || speedAccuracy < 0
+        || speedAccuracy > 0.75f)) return false;
+    if (Float.isFinite(accuracy) && accuracy > 0 && accuracy <= 15f) return true;
+    return hasSpeedAccuracy && speedAccuracy > 0 && speed + speedAccuracy <= 0.45f;
+  }
+  static boolean motionFromPositions(float meters, float firstAccuracy, float currentAccuracy) {
+    if (!Float.isFinite(meters) || meters < 0 || !Float.isFinite(firstAccuracy)
+        || !Float.isFinite(currentAccuracy) || firstAccuracy <= 0 || currentAccuracy <= 0) return false;
+    if (firstAccuracy <= 15f && currentAccuracy <= 15f)
+      return !withinStationaryDrift(meters, firstAccuracy, currentAccuracy);
+    return meters > Math.max(15f, firstAccuracy + currentAccuracy);
   }
 }

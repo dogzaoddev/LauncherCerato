@@ -64,9 +64,9 @@ final class Updates {
   }
 
   private static Release latest(long installed) throws IOException, JSONException {
-    HttpURLConnection connection = connect(new URL(DOWNLOADS + "latest.json"));
+    HttpURLConnection connection = connect(new URL(DOWNLOADS + "latest.json?t=" + System.currentTimeMillis()));
     try {
-      if (connection.getResponseCode() == 404) return null;
+      if (connection.getResponseCode() != 200) throw new IOException("Manifesto de atualização indisponível");
       ByteArrayOutputStream data = new ByteArrayOutputStream();
       try (InputStream stream = connection.getInputStream()) {
         copy(stream, data, 1024 * 1024);

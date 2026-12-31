@@ -791,32 +791,18 @@ public class MainActivity extends Activity {
   }
 
   private String cinemaGateReason() {
-    Location l = DriveService.fix;
-    if (!DriveService.allowed(this) || !prefs.getBoolean("tracking", true))
-      return "Ative a localização precisa e o GPS do Cerato para reproduzir vídeos.";
-    if (l == null || !"gps".equalsIgnoreCase(l.getProvider()))
-      return "GPS sem posição atual. Playlist disponível; aguarde o GPS.";
-    long age = SystemClock.elapsedRealtime() - l.getElapsedRealtimeNanos() / 1_000_000;
-    if (age < 0 || age > 2500) return "GPS desatualizado. Aguarde uma nova posição.";
-    if (!l.hasAccuracy() || l.getAccuracy() <= 0 || l.getAccuracy() > 15)
-      return "GPS com baixa precisão. Aguarde uma posição mais precisa.";
-    if (!l.hasSpeed()) return "GPS sem informação de velocidade. Aguarde o sinal.";
-    if (!CinemaSafety.reliable(age, l.getAccuracy(), true, l.getSpeed()))
-      return "Movimento detectado ou GPS incerto. Vídeo indisponível.";
-    if (l.hasSpeedAccuracy() && l.getSpeedAccuracyMetersPerSecond() > 0.75f)
-      return "Velocidade GPS imprecisa. Aguarde uma medição confiável.";
-    if (!cinemaStationary()) return "Aguarde 5 segundos com o veículo estacionado.";
-    return "Confirme que está estacionado em local seguro para assistir.";
+    if (cinemaStationary()) return "Pronto. Assista somente com o veículo estacionado.";
+    return "Fonte salva. A reprodução fica disponível ao confirmar que o veículo está estacionado.";
   }
 
   private boolean cinemaFixReliable() {
-    Location l = DriveService.fix;
+    Location l = DriveService.latestMotionReading();
     if (!active || !hasWindowFocus() || !DriveService.allowed(this) || !prefs.getBoolean("tracking", true)
-        || l == null || !"gps".equalsIgnoreCase(l.getProvider())) return false;
+        || l == null || ! "gps".equalsIgnoreCase(l.getProvider())) return false;
     long age = SystemClock.elapsedRealtime() - l.getElapsedRealtimeNanos() / 1_000_000;
     return CinemaSafety.reliable(age, l.hasAccuracy() ? l.getAccuracy() : Float.NaN,
-        l.hasSpeed(), l.hasSpeed() ? l.getSpeed() : Float.NaN)
-        && (!l.hasSpeedAccuracy() || l.getSpeedAccuracyMetersPerSecond() <= 0.75f);
+        l.hasSpeed(), l.hasSpeed() ? l.getSpeed() : Float.NaN, l.hasSpeedAccuracy(),
+        l.hasSpeedAccuracy() ? l.getSpeedAccuracyMetersPerSecond() : Float.NaN);
   }
 
   private boolean cinemaStationary() {
@@ -831,11 +817,12 @@ public class MainActivity extends Activity {
       if (cinemaConfirmed || cinemaPlayerOpen()) stopCinema();
       return;
     }
-    Location current = DriveService.fix;
+    Location current = DriveService.latestMotionReading();
     if (current == null) return;
     if (cinemaStationaryAnchor != null &&
-        !CinemaSafety.withinStationaryDrift(cinemaStationaryAnchor.distanceTo(current),
-            cinemaStationaryAnchor.getAccuracy(), current.getAccuracy())) {
+        CinemaSafety.motionFromPositions(cinemaStationaryAnchor.distanceTo(current),
+            cinemaStationaryAnchor.hasAccuracy() ? cinemaStationaryAnchor.getAccuracy() : Float.NaN,
+            current.hasAccuracy() ? current.getAccuracy() : Float.NaN)) {
       cinemaStationarySince = -1;
       cinemaStationaryAnchor = null;
       if (cinemaConfirmed || cinemaPlayerOpen()) stopCinema();
@@ -953,19 +940,12 @@ public class MainActivity extends Activity {
   private void confirmCinema() {
     if (!cinemaVisible || !"cinema".equals(dashboardTheme())) return;
     if (!cinemaHasSelection()) { chooseCinema(); return; }
-    if (!cinemaStationary()) { toast(cinemaGateReason()); return; }
-    // User explicitly confirms parked. GPS alone cannot distinguish a traffic stop.
-    new AlertDialog.Builder(this).setTitle("Veículo estacionado?")
-        .setMessage("Confirme apenas quando estiver estacionado em local seguro. O vídeo será interrompido se o veículo se mover ou o GPS ficar incerto.")
-        .setNegativeButton("Cancelar", null)
-        .setPositiveButton("Estou estacionado", (d,w) -> handler.postDelayed(() -> {
-          if (cinemaVisible && cinemaFixReliable() && "cinema".equals(dashboardTheme())) {
-            cinemaConfirmed = true; cinemaError = "";
-            cinemaStationarySince = -1;
-            cinemaStationaryAnchor = null;
-            checkCinema();
-          }
-        }, 250)).show();
+    if (!cinemaStationary()) { toast("Aguarde uma medição de velocidade confiável com o veículo estacionado. A fonte já está salva."); return; }
+    // “Assistir estacionado” is the explicit confirmation; no second dialog or timer reset.
+    cinemaConfirmed = true;
+    cinemaError = "";
+    checkCinema();
+    sendState();
   }
 
   private void layoutCinema() {

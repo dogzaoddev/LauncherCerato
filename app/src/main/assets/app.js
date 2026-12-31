@@ -130,10 +130,10 @@ function cinemaLayout() {
   $("cinemaPane").hidden = !shown;
   if (!shown) { reportCinemaRect(""); return; }
   set("cinemaSourceLabel", state.cinemaSelected ? (state.cinemaSourceKind === "local" ? "Vídeo local selecionado" : "YouTube selecionado") : "Vídeos · YouTube ou arquivo local");
-  set("cinemaParkStatus", state.cinemaPlaying ? "Estacionado" : state.cinemaStationary ? "Parado · confirme" : "Vídeo bloqueado");
-  set("cinemaHint", state.cinemaError || (state.cinemaSelected ? (state.cinemaGateReason || "Aguarde o GPS.") : "Escolha YouTube ou um vídeo local. Não é necessário GPS para selecionar."));
+  set("cinemaParkStatus", state.cinemaPlaying ? "Estacionado" : state.cinemaStationary ? "Pronto" : "Fonte disponível");
+  set("cinemaHint", state.cinemaError || (state.cinemaSelected ? (state.cinemaGateReason || "Fonte salva. Assista quando estacionado.") : "Escolha YouTube ou um vídeo local. Não é necessário GPS para selecionar."));
   $("cinemaPlay").disabled = false;
-  set("cinemaPlay", state.cinemaSelected ? (state.cinemaStationary ? "Confirmar veículo estacionado" : "Ver motivo do bloqueio") : "Escolher fonte");
+  set("cinemaPlay", state.cinemaSelected ? "Assistir estacionado" : "Escolher fonte");
   const rect = $("cinemaViewport").getBoundingClientRect();
   reportCinemaRect(JSON.stringify({left:rect.left/topLevelWidth(),top:rect.top/topLevelHeight(),width:rect.width/topLevelWidth(),height:rect.height/topLevelHeight()}));
 }

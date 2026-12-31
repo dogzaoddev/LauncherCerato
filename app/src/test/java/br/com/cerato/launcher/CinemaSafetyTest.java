@@ -14,16 +14,26 @@ public class CinemaSafetyTest {
     assertTrue(CinemaSafety.embed("list:PLexample_123456").contains("autoplay=0"));
   }
   @Test public void staleUncertainAndMovingFixesFailClosed() {
-    assertTrue(CinemaSafety.reliable(1000,5,true,0));
-    assertTrue(CinemaSafety.reliable(1000,5,true,0.28f));
-    assertFalse(CinemaSafety.reliable(1000,5,true,0.5f));
+    assertTrue(CinemaSafety.reliable(1000,5,true,0,false,Float.NaN));
+    assertTrue(CinemaSafety.reliable(1000,5,true,0.28f,false,Float.NaN));
+    assertFalse(CinemaSafety.reliable(1000,5,true,0.5f,false,Float.NaN));
     assertTrue(CinemaSafety.withinStationaryDrift(4,5,5));
     assertFalse(CinemaSafety.withinStationaryDrift(20,15,15));
-    assertFalse(CinemaSafety.reliable(3000,5,true,0));
-    assertFalse(CinemaSafety.reliable(1000,30,true,0));
-    assertFalse(CinemaSafety.reliable(1000,5,false,0));
-    assertFalse(CinemaSafety.reliable(1000,5,true,1));
-    assertFalse(CinemaSafety.reliable(1000,Float.NaN,true,0));
+    assertFalse(CinemaSafety.reliable(3000,5,true,0,false,Float.NaN));
+    assertFalse(CinemaSafety.reliable(1000,30,true,0,false,Float.NaN));
+    assertFalse(CinemaSafety.reliable(1000,5,false,0,false,Float.NaN));
+    assertFalse(CinemaSafety.reliable(1000,5,true,1,false,Float.NaN));
+    assertFalse(CinemaSafety.reliable(1000,Float.NaN,true,0,false,Float.NaN));
+  }
+  @Test public void lowPositionAccuracyRequiresPreciseSpeedAndStillBlocksMotion() {
+    assertTrue(CinemaSafety.reliable(1000,35,true,0.05f,true,0.2f));
+    assertFalse(CinemaSafety.reliable(1000,35,true,0.05f,false,Float.NaN));
+    assertFalse(CinemaSafety.reliable(1000,35,true,0.2f,true,0.4f));
+    assertFalse(CinemaSafety.reliable(1000,35,true,2f,true,0.1f));
+    assertFalse(CinemaSafety.reliable(3000,35,true,0f,true,0.2f));
+    assertFalse(CinemaSafety.reliable(1000,5,true,0f,true,Float.NaN));
+    assertFalse(CinemaSafety.motionFromPositions(12,35,35));
+    assertTrue(CinemaSafety.motionFromPositions(90,35,35));
   }
   @Test public void localSelectionRejectsRemoteOrUnselectedPaths() {
     assertTrue(CinemaSafety.isLocalContentUri("content://com.android.externalstorage.documents/document/USB%3AMovies%2Fclip.mp4"));

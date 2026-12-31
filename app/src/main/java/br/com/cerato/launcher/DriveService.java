@@ -19,6 +19,8 @@ public class DriveService extends Service implements LocationListener {
   private static long searchStarted = -1;
   private static long firstFixSeconds = -1;
   private static Location latestReading;
+  // Live GNSS reading, including position fixes with separately accurate Doppler speed.
+  static Location latestMotionReading() { return latestReading; }
   // Last known position is a UI-only hint; never seed fix or trip anchor from it.
   private static Location lastKnownPosition;
   private static int satellitesVisible = -1, satellitesUsed = -1;
