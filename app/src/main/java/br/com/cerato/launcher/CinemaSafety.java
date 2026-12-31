@@ -49,6 +49,15 @@ final class CinemaSafety {
     return Float.isFinite(meters) && meters >= 0 && Float.isFinite(firstAccuracy) && Float.isFinite(currentAccuracy)
         && meters <= Math.max(8f, Math.min(15f, Math.max(firstAccuracy, currentAccuracy)));
   }
+  static boolean isLocalContentUri(String input) {
+    if (input == null || input.length() > 4096) return false;
+    try {
+      URI uri = new URI(input);
+      return "content".equals(uri.getScheme()) && uri.getRawAuthority() != null &&
+          !uri.getRawAuthority().isEmpty() && uri.getUserInfo() == null &&
+          uri.getRawPath() != null && !uri.getRawPath().isEmpty();
+    } catch (Exception error) { return false; }
+  }
   static boolean reliable(long ageMs, float accuracy, boolean hasSpeed, float speed) {
     return ageMs >= 0 && ageMs <= 2500 && Float.isFinite(accuracy) && accuracy > 0 && accuracy <= 15
         && hasSpeed && Float.isFinite(speed) && speed >= 0 && speed <= 0.45f;

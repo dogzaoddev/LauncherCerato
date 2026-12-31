@@ -51,3 +51,16 @@ test('Cinema always enables playlist choice and preserves the separate GPS gate'
  assert.ok(!choose.includes('if (!cinemaStationary())'));
  assert.match(native,/if \(!cinemaStationary\(\)\) \{ toast\(cinemaGateReason\(\)\); return; \}/);
 });
+
+test('Cinema exposes official YouTube and user-picked local video without a playback bypass',()=>{
+ const native=fs.readFileSync(path.join(assets,'..','java','br','com','cerato','launcher','MainActivity.java'),'utf8');
+ assert.match(html,/☰ Fonte/);
+ assert.match(native,/YouTube — vídeo ou playlist/);
+ assert.match(native,/Arquivo local — multimídia ou pendrive/);
+ assert.match(native,/Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT/);
+ assert.match(native,/Intent.EXTRA_LOCAL_ONLY, true/);
+ assert.match(native,/CinemaSafety.isLocalContentUri\(uri.toString\(\)\)/);
+ assert.match(native,/cinemaLocal\.release\(\)|local\.release\(\)/);
+ assert.match(native,/cinemaVisible && active && cinemaConfirmed && cinemaStationary\(\)/);
+ assert.ok(!native.includes('setAllowUniversalAccessFromFileURLs(true)'));
+});

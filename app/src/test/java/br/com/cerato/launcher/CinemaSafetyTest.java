@@ -25,4 +25,11 @@ public class CinemaSafetyTest {
     assertFalse(CinemaSafety.reliable(1000,5,true,1));
     assertFalse(CinemaSafety.reliable(1000,Float.NaN,true,0));
   }
+  @Test public void localSelectionRejectsRemoteOrUnselectedPaths() {
+    assertTrue(CinemaSafety.isLocalContentUri("content://com.android.externalstorage.documents/document/USB%3AMovies%2Fclip.mp4"));
+    assertFalse(CinemaSafety.isLocalContentUri("https://example.invalid/video.mp4"));
+    assertFalse(CinemaSafety.isLocalContentUri("file:///sdcard/Movies/clip.mp4"));
+    assertFalse(CinemaSafety.isLocalContentUri("content:///clip.mp4"));
+    assertFalse(CinemaSafety.isLocalContentUri(""));
+  }
 }

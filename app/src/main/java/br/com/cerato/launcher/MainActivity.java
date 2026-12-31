@@ -28,6 +28,7 @@ import org.json.*;
 
 public class MainActivity extends Activity {
   private static final int IMPORT_MAP = 27;
+  private static final int PICK_CINEMA_VIDEO = 28;
   private static final List<String> FAVORITES = Arrays.asList("home", "work");
 
   private static final String[] YOUTUBE_PACKAGES = {
@@ -36,6 +37,7 @@ public class MainActivity extends Activity {
   private WebView web;
   private FrameLayout dashboardRoot;
   private WebView cinemaWeb;
+  private CinemaLocalPlayer cinemaLocal;
   private String cinemaSource = "", cinemaError = "";
   private final float[] cinemaRect = new float[4];
   private boolean cinemaVisible, cinemaConfirmed;
@@ -139,7 +141,7 @@ public class MainActivity extends Activity {
   public void onWindowFocusChanged(boolean focus) {
     super.onWindowFocusChanged(focus);
     if (focus) immersive();
-    else if (cinemaWeb != null) stopCinema();
+    else if (cinemaPlayerOpen()) stopCinema();
   }
 
   public void onNewIntent(Intent i) {
@@ -327,9 +329,10 @@ public class MainActivity extends Activity {
       for (String key : new String[] {"maps", "autoNav", "tabSpeed", "tracking"})
         s.put(key, prefs.getBoolean(key, !key.equals("autoNav")));
       s.put("dashboardTheme", dashboardTheme());
-      s.put("cinemaSelected", !CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty())
+      s.put("cinemaSelected", cinemaHasSelection())
+          .put("cinemaSourceKind", cinemaSourceKind())
           .put("cinemaStationary", cinemaStationary())
-          .put("cinemaPlaying", cinemaWeb != null)
+          .put("cinemaPlaying", cinemaPlayerOpen())
           .put("cinemaError", cinemaError)
           .put("cinemaGateReason", cinemaGateReason());
       s.put("gpsDiagnostics", DriveService.diagnostics(this, prefs.getBoolean("tracking", true)));
@@ -667,6 +670,11 @@ public class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int requestCode, int resultCode, Intent result) {
     super.onActivityResult(requestCode, resultCode, result);
+    if (requestCode == PICK_CINEMA_VIDEO) {
+      if (resultCode == RESULT_OK && result != null && result.getData() != null)
+        selectCinemaLocal(result.getData(), result.getFlags());
+      return;
+    }
     if (requestCode != IMPORT_MAP) return;
     MapRegion region = importRegion == null ? mapRegion() : importRegion;
     importRegion = null;
@@ -757,6 +765,15 @@ public class MainActivity extends Activity {
 
   private void importCinemaShare(Intent i) {
     if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+    String type = i.getType();
+    if (type != null && type.startsWith("video/")) {
+      Uri selected = i.getParcelableExtra(Intent.EXTRA_STREAM);
+      if (selected == null && i.getClipData() != null && i.getClipData().getItemCount() == 1)
+        selected = i.getClipData().getItemAt(0).getUri();
+      if (selected != null) selectCinemaLocal(selected, i.getFlags());
+      else toast("Selecione um arquivo de vídeo no gerenciador de arquivos.");
+      return;
+    }
     CharSequence text = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
     if (text == null || text.length() > 3000) return;
     java.util.regex.Matcher match = java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(text);
@@ -765,7 +782,7 @@ public class MainActivity extends Activity {
       if (!item.isEmpty()) {
         stopCinema();
         cinemaError = "";
-        prefs.edit().putString("cinemaItem", item).putString("dashboardTheme", "cinema").apply();
+        prefs.edit().putString("cinemaItem", item).putString("cinemaSourceKind", "youtube").putString("dashboardTheme", "cinema").apply();
         toast("Playlist recebida. Confirme estacionamento para reproduzir.");
         return;
       }
@@ -811,7 +828,7 @@ public class MainActivity extends Activity {
     if (!cinemaFixReliable()) {
       cinemaStationarySince = -1;
       cinemaStationaryAnchor = null;
-      if (cinemaConfirmed || cinemaWeb != null) stopCinema();
+      if (cinemaConfirmed || cinemaPlayerOpen()) stopCinema();
       return;
     }
     Location current = DriveService.fix;
@@ -821,7 +838,7 @@ public class MainActivity extends Activity {
             cinemaStationaryAnchor.getAccuracy(), current.getAccuracy())) {
       cinemaStationarySince = -1;
       cinemaStationaryAnchor = null;
-      if (cinemaConfirmed || cinemaWeb != null) stopCinema();
+      if (cinemaConfirmed || cinemaPlayerOpen()) stopCinema();
       return;
     }
     if (cinemaStationarySince < 0) {
@@ -829,7 +846,7 @@ public class MainActivity extends Activity {
       cinemaStationaryAnchor = new Location(current);
     }
     if (!cinemaVisible || !"cinema".equals(dashboardTheme()) || web == null || !loaded) {
-      if (cinemaConfirmed || cinemaWeb != null) stopCinema();
+      if (cinemaConfirmed || cinemaPlayerOpen()) stopCinema();
       return;
     }
     if (cinemaConfirmed && cinemaStationary()) showCinema();
@@ -853,11 +870,68 @@ public class MainActivity extends Activity {
     cinemaRect[0] = (float)x; cinemaRect[1] = (float)y;
     cinemaRect[2] = (float)w; cinemaRect[3] = (float)h;
     cinemaVisible = true;
-    if (cinemaWeb != null) layoutCinema();
+    if (cinemaPlayerOpen()) layoutCinema();
   }
+
+  private String cinemaSourceKind() {
+    return prefs.getString("cinemaSourceKind", "youtube");
+  }
+
+  private boolean cinemaHasSelection() {
+    return "local".equals(cinemaSourceKind())
+        ? CinemaSafety.isLocalContentUri(prefs.getString("cinemaLocalUri", ""))
+        : !CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty();
+  }
+
+  private boolean cinemaPlayerOpen() { return cinemaWeb != null || cinemaLocal != null; }
 
   private void chooseCinema() {
     stopCinema();
+    new AlertDialog.Builder(this).setTitle("Fonte do Cinema")
+        .setItems(new String[]{"YouTube — vídeo ou playlist", "Arquivo local — multimídia ou pendrive"}, (d,w) -> {
+          if (w == 0) chooseCinemaYouTube(); else chooseCinemaFile();
+        }).setNegativeButton("Cancelar", null).show();
+  }
+
+  private void chooseCinemaFile() {
+    stopCinema();
+    for (String action : new String[]{Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT}) {
+      Intent pick = new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+          .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      if (Intent.ACTION_OPEN_DOCUMENT.equals(action)) pick.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      try { startActivityForResult(pick, PICK_CINEMA_VIDEO); return; }
+      catch (ActivityNotFoundException | SecurityException ignored) {}
+    }
+    toast("Sem seletor de arquivos. Abra o vídeo no gerenciador da central e use Compartilhar → Cerato.");
+  }
+
+  private void selectCinemaLocal(Uri uri, int flags) {
+    if (uri == null || !CinemaSafety.isLocalContentUri(uri.toString())) {
+      toast("Selecione um vídeo local pelo gerenciador de arquivos.");
+      return;
+    }
+    String mime = null;
+    try { mime = getContentResolver().getType(uri); }
+    catch (RuntimeException ignored) {}
+    if (mime != null && !mime.startsWith("video/") && !"application/octet-stream".equals(mime)) {
+      toast("Selecione um arquivo de vídeo válido.");
+      return;
+    }
+    stopCinema();
+    // Persist only the explicit single-file read grant, if the picker offers it.
+    try {
+      if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+        getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    } catch (SecurityException | IllegalArgumentException ignored) {}
+    prefs.edit().putString("cinemaLocalUri", uri.toString()).putString("cinemaSourceKind", "local")
+        .putString("dashboardTheme", "cinema").apply();
+    cinemaError = "";
+    toast("Vídeo local selecionado. Disponível offline se o arquivo estiver acessível.");
+    sendState();
+  }
+
+  private void chooseCinemaYouTube() {
     EditText field = new EditText(this);
     field.setSingleLine(true);
     field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -870,7 +944,7 @@ public class MainActivity extends Activity {
         .setPositiveButton("Salvar", (d,w) -> {
           String item = CinemaSafety.parse(field.getText().toString());
           if (item.isEmpty()) { toast("Link do YouTube inválido."); return; }
-          prefs.edit().putString("cinemaItem", item).apply();
+          prefs.edit().putString("cinemaItem", item).putString("cinemaSourceKind", "youtube").apply();
           cinemaError = "";
           sendState();
         }).show();
@@ -878,7 +952,7 @@ public class MainActivity extends Activity {
 
   private void confirmCinema() {
     if (!cinemaVisible || !"cinema".equals(dashboardTheme())) return;
-    if (CinemaSafety.embed(prefs.getString("cinemaItem", "")).isEmpty()) { chooseCinema(); return; }
+    if (!cinemaHasSelection()) { chooseCinema(); return; }
     if (!cinemaStationary()) { toast(cinemaGateReason()); return; }
     // User explicitly confirms parked. GPS alone cannot distinguish a traffic stop.
     new AlertDialog.Builder(this).setTitle("Veículo estacionado?")
@@ -895,17 +969,19 @@ public class MainActivity extends Activity {
   }
 
   private void layoutCinema() {
-    if (cinemaWeb == null || dashboardRoot == null) return;
+    if (!cinemaPlayerOpen() || dashboardRoot == null) return;
     int w = dashboardRoot.getWidth(), h = dashboardRoot.getHeight();
     if (w <= 0 || h <= 0) return;
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
         Math.round(w * cinemaRect[2]), Math.round(h * cinemaRect[3]));
     lp.leftMargin = Math.round(w * cinemaRect[0]); lp.topMargin = Math.round(h * cinemaRect[1]);
-    cinemaWeb.setLayoutParams(lp);
+    if (cinemaWeb != null) cinemaWeb.setLayoutParams(lp);
+    if (cinemaLocal != null) cinemaLocal.setLayoutParams(lp);
   }
 
   private void showCinema() {
-    if (cinemaWeb != null || dashboardRoot == null || !cinemaStationary() || !cinemaConfirmed) return;
+    if (cinemaPlayerOpen() || dashboardRoot == null || !cinemaStationary() || !cinemaConfirmed) return;
+    if ("local".equals(cinemaSourceKind())) { showCinemaLocal(); return; }
     String url = CinemaSafety.embed(prefs.getString("cinemaItem", ""));
     if (url.isEmpty()) { stopCinema(); return; }
     cinemaWeb = new WebView(this);
@@ -941,6 +1017,24 @@ public class MainActivity extends Activity {
     cinemaWeb.loadUrl(url, Collections.singletonMap("Referer", "https://" + getPackageName() + "/"));
   }
 
+  private void showCinemaLocal() {
+    String selected = prefs.getString("cinemaLocalUri", "");
+    if (!CinemaSafety.isLocalContentUri(selected)) { stopCinema(); return; }
+    cinemaLocal = new CinemaLocalPlayer(this,
+        () -> cinemaVisible && active && cinemaConfirmed && cinemaStationary() && "cinema".equals(dashboardTheme()),
+        () -> {
+          if (cinemaStationary()) cinemaError = "Arquivo indisponível ou formato incompatível. Confira o pendrive e selecione o vídeo novamente.";
+          stopCinema();
+        });
+    dashboardRoot.addView(cinemaLocal, new FrameLayout.LayoutParams(1,1));
+    layoutCinema();
+    try { cinemaLocal.open(Uri.parse(selected)); }
+    catch (RuntimeException error) {
+      cinemaError = "Não foi possível abrir o vídeo. Selecione novamente.";
+      stopCinema();
+    }
+  }
+
   private void cinemaFailed() {
     cinemaError = "Player indisponível. Use Playlist para abrir o YouTube oficial.";
     stopCinema();
@@ -948,6 +1042,11 @@ public class MainActivity extends Activity {
 
   private void stopCinema() {
     cinemaConfirmed = false;
+    if (cinemaLocal != null) {
+      CinemaLocalPlayer local = cinemaLocal; cinemaLocal = null;
+      local.release();
+      if (dashboardRoot != null) dashboardRoot.removeView(local);
+    }
     if (cinemaWeb != null) {
       WebView old = cinemaWeb; cinemaWeb = null;
       if (dashboardRoot != null) dashboardRoot.removeView(old);
